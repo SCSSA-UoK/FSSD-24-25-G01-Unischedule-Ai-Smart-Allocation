@@ -2,3 +2,7 @@ node_modules
 .next
 out
 .env*.local
+/test-results/
+/playwright-report/
+/playwright/.cache/
+*.tsbuildinfo

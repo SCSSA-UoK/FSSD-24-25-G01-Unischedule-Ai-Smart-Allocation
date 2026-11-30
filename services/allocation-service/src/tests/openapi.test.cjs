@@ -6,7 +6,7 @@ const YAML = require('yaml');
 const httpRequest = require('supertest');
 const { createApp } = require('../app');
 const { FIXTURE_NAMES, loadFixture, createFixtureClients } = require('../clients/fixture-clients');
-const { parseCandidateRequest } = require('../validation/allocation-input');
+const { parseCandidateRequest, parseSession } = require('../validation/allocation-input');
 const { createCandidateId } = require('../algorithms/candidate-id');
 
 const contractPath = path.resolve(__dirname, '../../../../contracts/openapi/allocation.openapi.yaml');
@@ -85,10 +85,11 @@ function contractRunStore() {
 
 test('draft OpenAPI identifies the implemented routes without claiming a live Platform peer', () => {
   assert.equal(contract.openapi, '3.1.0');
-  assert.equal(contract.info.version, '0.7.0');
+  assert.equal(contract.info.version, '0.8.0');
   assert.equal(contract.servers[0].url, 'http://localhost:4001');
   assert.deepEqual(Object.keys(contract.paths).sort(), [
     '/allocation/candidates', '/allocation/results/{runId}', '/allocation/room-swaps',
+    '/allocation/scenarios', '/allocation/scenarios/{scenarioId}',
     '/allocation/score', '/allocation/validate', '/health',
   ]);
   assert.equal(contract.paths['/health'].get['x-implementation-status'], 'implemented');
@@ -98,6 +99,8 @@ test('draft OpenAPI identifies the implemented routes without claiming a live Pl
   assert.equal(contract.paths['/allocation/validate'].post['x-implementation-status'], 'implemented');
   assert.equal(contract.paths['/allocation/validate'].post['x-peer-contract-status'], 'proposed');
   assert.equal(contract.paths['/allocation/results/{runId}'].get['x-implementation-status'], 'implemented');
+  assert.equal(contract.paths['/allocation/scenarios'].get['x-implementation-status'], 'implemented');
+  assert.equal(contract.paths['/allocation/scenarios/{scenarioId}'].get['x-implementation-status'], 'implemented');
   for (const route of ['/allocation/candidates', '/allocation/room-swaps', '/allocation/score']) {
     const responses = contract.paths[route].post.responses;
     for (const status of ['200', '400', '404', '409', '413', '415', '422', '503', '504', '500']) {
@@ -674,4 +677,86 @@ test('storage failure is an explicit error rather than an unstored successful PO
   assert.equal(failed.headers['x-allocation-persistence'], 'enabled');
   assert.match(failed.headers['x-allocation-run-id'], new RegExp(contract.components.schemas.RunId.pattern));
   assert.equal(failed.headers.location, undefined);
+});
+
+test('the documented scenario catalog is fixture-only, stable and read-only', async () => {
+  const operation = contract.paths['/allocation/scenarios'].get;
+  const schema = resolveReference(operation.responses['200'].content['application/json'].schema.$ref);
+  let writes = 0;
+  const app = createApp({
+    runStore: {
+      async save() { writes += 1; throw new Error('Catalog reads must not save a run'); },
+      async findById() { return null; },
+    },
+  });
+  const response = await httpRequest(app).get('/allocation/scenarios').expect(200);
+  checkObjectFields(response.body, schema);
+  assert.equal(response.body.mode, schema.properties.mode.const);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.equal(typeof response.headers['x-request-id'], 'string');
+  assert.equal(response.body.scenarios.length, FIXTURE_NAMES.length);
+  assert.equal(response.body.scenarios[0].scenarioId, loadFixture('direct-room').scenarioId);
+  assert.deepEqual(response.body.scenarios.map((item) => item.scenarioId).sort(),
+    FIXTURE_NAMES.map((name) => loadFixture(name).scenarioId).sort());
+  for (const descriptor of response.body.scenarios) {
+    checkObjectFields(descriptor, schema.properties.scenarios.items);
+    assert.ok(typeof descriptor.name === 'string' && descriptor.name.trim().length > 0);
+    assert.ok(descriptor.name.length <= schema.properties.scenarios.items.properties.name.maxLength);
+    const fixture = FIXTURE_NAMES.map(loadFixture).find((item) => item.scenarioId === descriptor.scenarioId);
+    assert.equal(descriptor.affectedSessionId, fixture.request.affectedSessionId);
+  }
+  const repeated = await httpRequest(app).get('/allocation/scenarios').expect(200);
+  assert.deepEqual(repeated.body, response.body);
+  assert.equal(writes, 0);
+});
+
+test('scenario summaries expose canonical dated sessions without requests, expectations or generated answers', async () => {
+  const operation = contract.paths['/allocation/scenarios/{scenarioId}'].get;
+  const schema = resolveReference(operation.responses['200'].content['application/json'].schema.$ref);
+  const sessionSchema = resolveReference(schema.properties.sessions.items.$ref);
+  let writes = 0;
+  const app = createApp({
+    runStore: {
+      async save() { writes += 1; throw new Error('Scenario summaries must not save a run'); },
+      async findById() { return null; },
+    },
+  });
+  for (const name of FIXTURE_NAMES) {
+    const fixture = loadFixture(name);
+    const response = await httpRequest(app).get(`/allocation/scenarios/${fixture.scenarioId}`).expect(200);
+    const summary = response.body;
+    checkObjectFields(summary, schema);
+    assert.equal(summary.mode, 'fixture');
+    assert.equal(summary.scenarioId, fixture.scenarioId);
+    assert.equal(summary.scenarioRevision, fixture.scenarioRevision);
+    assert.equal(summary.facilitiesVersion, fixture.facilitiesVersion);
+    assert.equal(summary.timezone, schema.properties.timezone.const);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    assert.equal(typeof response.headers['x-request-id'], 'string');
+    assert.equal(summary.sessions.length, fixture.sessions.length);
+    assert.equal(new Set(summary.sessions.map((session) => session.sessionId)).size, summary.sessions.length);
+    for (const session of summary.sessions) {
+      checkObjectFields(session, sessionSchema);
+      assert.deepEqual(parseSession(session), session);
+      assert.deepEqual(session, fixture.sessions.find((original) => original.sessionId === session.sessionId));
+    }
+    for (const field of ['expected', 'request', 'candidates', 'rooms']) assert.equal(summary[field], undefined);
+  }
+  assert.equal(writes, 0);
+});
+
+test('documented scenario-read errors preserve malformed and unknown ID failures', async () => {
+  const operation = contract.paths['/allocation/scenarios/{scenarioId}'].get;
+  const app = createApp();
+  for (const [path, status] of [
+    ['/allocation/scenarios/bad%20id', 422],
+    ['/allocation/scenarios/scenario-unknown', 404],
+  ]) {
+    const response = await httpRequest(app).get(path).expect(status);
+    const errorSchema = resolveReference(resolveReference(operation.responses[String(status)].$ref)
+      .content['application/json'].schema.$ref);
+    checkObjectFields(response.body, errorSchema);
+    assert.equal(response.body.traceId, response.headers['x-request-id']);
+    assert.equal(response.body.sessions, undefined);
+  }
 });

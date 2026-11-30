@@ -6,7 +6,7 @@
 
 This service recommends rooms and recovery arrangements. It searches empty rooms, explores moving existing lectures, and compares solutions. It must never update official or simulated timetable bookings. Spring Boot alone validates scheduling and applies administrator-approved simulation changes.
 
-**Available now:** an Express service with `GET /health`, direct search at `POST /allocation/candidates`, single-displacement search at `POST /allocation/room-swaps`, explained cost ranking at `POST /allocation/score`, and optional MongoDB run storage with `GET /allocation/results/{runId}`. [Five fictional fixtures](fixtures/README.md) support independent testing. Direct candidates move only the target; relocation/swap candidates contain both the target and one other lecture's move, preserving each session's original time. All remain fixture/pending. Longer move chains, live integration, authentication and allocation UI pages remain **planned**.
+**Available now:** an Express service with `GET /health`, scenario/session reads, direct search at `POST /allocation/candidates`, single-displacement search at `POST /allocation/room-swaps`, explained cost ranking at `POST /allocation/score`, and optional MongoDB run storage with `GET /allocation/results/{runId}`. The web app's `/allocation` explorer loads backend requirements and displays actual search proposals and rejection reasons. [Five fictional fixtures](fixtures/README.md) support independent testing. All proposals remain fixture/pending. Longer move chains, live integration, authentication, comparison previews and analytics pages remain **planned**.
 
 The Platform validation transport and guarded `POST /allocation/validate` boundary are implemented. Authoritative validation is **not integrated**: the current Platform has no compatible versioned snapshot/validation API or service authentication, and allocation inputs remain fixture-only. The default validation response is an explicit 503. Mock evidence can be exercised through test injection and never creates an authoritative recommendation.
 
@@ -169,6 +169,8 @@ The [OpenAPI contract](../../contracts/openapi/allocation.openapi.yaml) document
 | Method and path | Behavior | Status |
 |---|---|---|
 | GET `/health` | HTTP process liveness | Implemented |
+| GET `/allocation/scenarios` | Fixture scenario names, IDs and suggested affected sessions | Implemented, read-only |
+| GET `/allocation/scenarios/{scenarioId}` | Versioned scenario/session requirements from parsed source snapshots | Implemented, read-only |
 | POST `/allocation/candidates` | Direct room changes from the fixture catalog | Implemented, 200 |
 | POST `/allocation/room-swaps` | One displaced lecture, including a two-way room exchange | Implemented, 200 |
 | POST `/allocation/score` | Recheck submitted plans and rank by explained fixed costs | Implemented, 200 |
@@ -177,6 +179,8 @@ The [OpenAPI contract](../../contracts/openapi/allocation.openapi.yaml) document
 | GET `/allocation/analytics?from=...&to=...` | Benchmark summaries | Planned |
 
 Send `Content-Type: application/json`. The default resolver accepts only the five fixture scenario IDs in the [fixture guide](fixtures/README.md); an unknown scenario returns 404 instead of falling back to another dataset. Clients can be injected through `createApp({ clients })` for independent tests. Neither endpoint calls timetable mutation or apply APIs.
+
+The scenario catalog returns `mode: "fixture"` and `scenarios` with `scenarioId`, `name` and `affectedSessionId`. Scenario details return the actual scenario revision, facilities version, timezone and canonical sessions, including enrollment, required equipment, working-computer requirements, current room and dated intervals. Both read endpoints validate and project source data, use `Cache-Control: no-store`, omit hand-written expectations and do not create run records. The frontend cannot override those requirements by adding fields to a search request.
 
 Example candidate request:
 
@@ -293,9 +297,11 @@ If revision or restrictions change, mark results stale and regenerate/revalidate
 
 ## 10. Frontend requirements
 
-Use the shared Next.js app under proposed `apps/web/src/app/(dashboard)/allocation/`, following team ownership. The frontend is currently also a skeleton.
+The explorer is implemented under `apps/web/src/app/(dashboard)/allocation/` at `/allocation`. It uses a feature-owned same-origin proxy, displays read-only backend requirements and handles pending proposals, both relocation moves, original room checks, loading, cancellation, empty/truncated results and explicit errors. It also distinguishes temporary results from saved historical runs. See the [web setup and browser tests](../../apps/web/README.md). Shared platform rewrites, navigation and other members' pages are unchanged; an authenticated gateway remains a team integration task.
 
-- **Room search:** session, seats, equipment and time filters; explain rejected rooms.
+Remaining allocation UI work includes:
+
+- **Room search:** live versioned scenario/session sources once upstream contracts are available; current fixture requirements remain read-only.
 - **Candidate comparison:** costs, reasons, displaced sessions and valid/pending/invalid states side by side.
 - **Allocation visualization:** before/after room calendar highlighting every move in a chain.
 - **Optimization analytics:** success rate, movement count and direct-versus-swap latency/results.
@@ -459,6 +465,7 @@ Demonstrate the 100-seat case: direct search fails, relocation succeeds, both mo
 - [ ] Search, comparison, visualization and analytics pages handle errors/empty results.
 - [ ] Owned collections and root environment loading work independently.
 - [x] Optional allocation-owned MongoDB runs survive allocation-service restarts and support historical lookup.
+- [x] Allocation explorer reads backend requirements and handles actual fixture search results, errors, cancellation and limited searches.
 - [ ] Allocation cannot write timetable bookings or call apply.
 - [ ] Contracts, benchmarks and demonstration fixtures are documented.
 - [ ] Team agrees ports, recurrence mapping, weights, auth and search limits.
