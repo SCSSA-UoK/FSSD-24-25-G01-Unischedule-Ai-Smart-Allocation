@@ -540,6 +540,9 @@ export default function Home() {
           Room &amp; day lookup
         </button>
         <Link href="/facilities">Facilities</Link>
+        <Link href="/simulations">
+          Simulations &amp; Conflicts
+        </Link>
       </nav>
 
       {tab === "lecturers" ? (
