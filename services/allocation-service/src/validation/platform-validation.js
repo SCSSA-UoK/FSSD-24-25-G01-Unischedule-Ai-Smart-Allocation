@@ -9,7 +9,7 @@ const ProposalSchema = z.object({
   scenarioRevision: fields.scenarioRevision,
   facilitiesVersion: fields.scenarioId,
   candidateId: fields.scenarioId,
-  moves: z.array(MoveSchema).min(1).max(2),
+  moves: z.array(MoveSchema).min(1).max(3),
 }).strict();
 const ResponseSchema = ProposalSchema.extend({
   validationStatus: z.enum(['valid', 'invalid', 'stale']),

@@ -13,6 +13,7 @@
     "start": "node src/server.js",
     "test": "node --test",
     "test:persistence": "node scripts/check-persistence.cjs",
+    "benchmark": "node scripts/benchmark-fixtures.cjs",
     "preview:input": "node src/preview-input.js",
     "preview:rooms": "node src/preview-rooms.js"
   },

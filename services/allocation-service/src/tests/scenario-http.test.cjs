@@ -33,11 +33,11 @@ function assertError(response, status, code) {
   assert.equal(response.body.stack, undefined);
 }
 
-test('scenario catalog exposes five labelled fixture summaries with direct search first', async () => {
+test('scenario catalog exposes seven labelled fixture summaries with direct search first', async () => {
   const response = await request(createApp()).get('/allocation/scenarios').expect(200);
   assert.equal(response.headers['cache-control'], 'no-store');
   assert.equal(response.body.mode, 'fixture');
-  assert.equal(response.body.scenarios.length, 5);
+  assert.equal(response.body.scenarios.length, 7);
   assert.equal(response.body.scenarios[0].scenarioId, 'scenario-direct-001');
   assert.deepEqual(response.body.scenarios.map((scenario) => scenario.scenarioId),
     [...FIXTURE_NAMES].sort().map((name) => loadFixture(name).scenarioId));

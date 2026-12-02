@@ -85,10 +85,10 @@ function contractRunStore() {
 
 test('draft OpenAPI identifies the implemented routes without claiming a live Platform peer', () => {
   assert.equal(contract.openapi, '3.1.0');
-  assert.equal(contract.info.version, '0.8.0');
+  assert.equal(contract.info.version, '0.9.0');
   assert.equal(contract.servers[0].url, 'http://localhost:4001');
   assert.deepEqual(Object.keys(contract.paths).sort(), [
-    '/allocation/candidates', '/allocation/results/{runId}', '/allocation/room-swaps',
+    '/allocation/analytics', '/allocation/candidates', '/allocation/multi-step', '/allocation/results/{runId}', '/allocation/room-swaps',
     '/allocation/scenarios', '/allocation/scenarios/{scenarioId}',
     '/allocation/score', '/allocation/validate', '/health',
   ]);
@@ -360,7 +360,7 @@ test('documented scoring input accepts bounded explicit plans rather than IDs fo
   assert.equal(submitted.additionalProperties, false);
   assert.deepEqual(submitted.required, ['candidateId', 'moves']);
   assert.equal(submitted.properties.moves.minItems, 1);
-  assert.equal(submitted.properties.moves.maxItems, 2);
+  assert.equal(submitted.properties.moves.maxItems, 3);
   const example = contract.paths['/allocation/score'].post.requestBody.content['application/json'].example;
   checkObjectFields(example, schema);
   for (const candidate of example.candidates) checkObjectFields(candidate, submitted);
@@ -743,6 +743,68 @@ test('scenario summaries expose canonical dated sessions without requests, expec
     for (const field of ['expected', 'request', 'candidates', 'rooms']) assert.equal(summary[field], undefined);
   }
   assert.equal(writes, 0);
+});
+
+test('bounded search documents all three chain moves and the server-calculated cost', async () => {
+  const operation = contract.paths['/allocation/multi-step'].post;
+  const request = operation.requestBody.content['application/json'].example;
+  assert.doesNotThrow(() => parseCandidateRequest(request));
+  const app = createApp({ runStore: contractRunStore() });
+  const response = await httpRequest(app).post('/allocation/multi-step').send(request).expect(200);
+  const schema = resolveReference(operation.responses['200'].content['application/json'].schema.$ref);
+  checkObjectFields(response.body, schema);
+  checkObjectFields(response.body.searchStats, schema.properties.searchStats);
+  assert.equal(response.body.scope, 'bounded-multi-step');
+  assert.equal(response.body.candidates.length, 1);
+  const candidateSchema = resolveReference(schema.properties.candidates.items.$ref);
+  const candidate = response.body.candidates[0];
+  checkObjectFields(candidate, candidateSchema);
+  assert.equal(candidate.kind, 'chain');
+  assert.equal(candidate.moves.length, candidateSchema.properties.moves.maxItems);
+  assert.equal(candidate.displacedExistingSessions, 2);
+  assert.equal(candidate.validationStatus, 'pending');
+  const scoreRequest = {
+    scenarioId: request.scenarioId, scenarioRevision: request.scenarioRevision,
+    facilitiesVersion: response.body.facilitiesVersion, affectedSessionId: request.affectedSessionId,
+    allowedMoveCount: 2, candidates: [{ candidateId: candidate.candidateId, moves: candidate.moves }],
+  };
+  const scored = await httpRequest(app).post('/allocation/score').send(scoreRequest).expect(200);
+  assert.equal(scored.body.rankedCandidates[0].cost, 203.5);
+  assert.equal(scored.body.rankedCandidates[0].kind, 'chain');
+  const historical = await httpRequest(app).get(response.headers.location).expect(200);
+  checkObjectFields(historical.body, contract.components.schemas.RunRecord);
+  assert.equal(historical.body.operation, 'multi-step');
+  assert.deepEqual(historical.body.response.candidates[0].moves, candidate.moves);
+});
+
+test('analytics documents actual historical counts, empty samples and disabled storage', async () => {
+  const operation = contract.paths['/allocation/analytics'].get;
+  const schema = resolveReference(operation.responses['200'].content['application/json'].schema.$ref);
+  const summary = {
+    schemaVersion: 1, historical: true, operation: 'direct', status: 'completed',
+    createdAt: '2026-12-03T09:00:00.000Z', mode: 'fixture', elapsedMs: 3.25,
+    candidateCount: 1, validatedCount: 0, response: { candidates: [{ validationStatus: 'pending' }] },
+  };
+  const query = '?from=2026-12-01T00%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z';
+  let rows = [summary];
+  const app = createApp({ runStore: { async listSummaries() { return structuredClone(rows); } } });
+  const response = await httpRequest(app).get('/allocation/analytics' + query).expect(200);
+  checkObjectFields(response.body, schema);
+  for (const key of ['window', 'totals', 'operations', 'searchOutcomes', 'candidateStatuses', 'latency', 'excluded']) {
+    checkObjectFields(response.body[key], schema.properties[key]);
+  }
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.equal(response.body.totals.runs, 1);
+  assert.equal(response.body.totals.validatedCandidateOccurrences, 0);
+  assert.equal(response.body.searchOutcomes.completeWithCandidates, 1);
+  assert.equal(response.body.latency.p95Ms, 3.25);
+  rows = [];
+  const empty = await httpRequest(app).get('/allocation/analytics' + query).expect(200);
+  assert.equal(empty.body.totals.runs, 0);
+  assert.equal(empty.body.latency.p50Ms, null);
+  const disabled = await httpRequest(createApp()).get('/allocation/analytics' + query).expect(503);
+  assert.equal(disabled.body.code, 'RUN_STORAGE_UNAVAILABLE');
+  await httpRequest(app).get('/allocation/analytics?from=bad&to=bad').expect(422);
 });
 
 test('documented scenario-read errors preserve malformed and unknown ID failures', async () => {

@@ -3,6 +3,7 @@ const { AllocationInputError, parseCandidateRequest } = require('../validation/a
 const { resolveFixtureClients } = require('../clients/scenario-fixture-clients');
 const { generateDirectCandidates } = require('../services/generate-direct-candidates');
 const { generateRoomSwaps } = require('../services/generate-room-swaps');
+const { generateMultiStepCandidates } = require('../services/generate-multi-step-candidates');
 const { parseScoreRequest } = require('../validation/scoring-input');
 const { scoreCandidates } = require('../services/score-candidates');
 const { parseValidationRequest } = require('../validation/platform-validation');
@@ -33,6 +34,13 @@ function createCandidateRouter({ clients, searchOptions, validationClient, valid
     }
     const input = parseCandidateRequest(request.body);
     await respondWithRun(response, 'single-displacement', input, () => generateRoomSwaps(input, selectClients(input), searchOptions));
+  });
+  router.post('/allocation/multi-step', async (request, response) => {
+    if (!request.is('application/json')) {
+      throw new AllocationInputError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send an application/json request body.');
+    }
+    const input = parseCandidateRequest(request.body);
+    await respondWithRun(response, 'multi-step', input, () => generateMultiStepCandidates(input, selectClients(input), searchOptions));
   });
   router.post('/allocation/score', async (request, response) => {
     if (!request.is('application/json')) {

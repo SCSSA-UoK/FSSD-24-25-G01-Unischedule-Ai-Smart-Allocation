@@ -194,7 +194,7 @@ test('score schema bounds candidate and move lists and rejects duplicate identit
     Array.from({ length: 51 }, () => structuredClone(candidate)),
     [{ ...candidate, moves: [] }],
     [{ ...candidate, moves: [candidate.moves[0], structuredClone(candidate.moves[0])] }],
-    [{ ...candidate, moves: [candidate.moves[0], { ...candidate.moves[0], sessionId: 'S001' }, { ...candidate.moves[0], sessionId: 'S002' }] }],
+    [{ ...candidate, moves: [candidate.moves[0], { ...candidate.moves[0], sessionId: 'S001' }, { ...candidate.moves[0], sessionId: 'S002' }, { ...candidate.moves[0], sessionId: 'S003' }] }],
   ];
   for (const submitted of invalidLists) {
     const response = await request(createApp()).post('/allocation/score').send({ ...valid, candidates: submitted });

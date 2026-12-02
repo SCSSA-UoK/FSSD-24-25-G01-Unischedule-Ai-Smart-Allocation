@@ -17,7 +17,7 @@ const MoveSchema = z.object({
 
 const SubmittedCandidateSchema = z.object({
   candidateId: fields.scenarioId,
-  moves: z.array(MoveSchema).min(1).max(2),
+  moves: z.array(MoveSchema).min(1).max(3),
 }).strict().superRefine((candidate, context) => {
   if (new Set(candidate.moves.map((move) => move.sessionId)).size !== candidate.moves.length) {
     context.addIssue({ code: 'custom', path: ['moves'], message: 'Each session may occur only once per plan.' });

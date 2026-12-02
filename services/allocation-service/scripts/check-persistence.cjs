@@ -215,6 +215,13 @@ async function checkPersistence() {
     const errorRecord = await readRecord(first.baseUrl, unavailableId);
     checkRecord(errorRecord, 'validate', submitted, unavailable);
     records.set(unavailableId, errorRecord);
+    const chainFixture = loadFixture('two-displacement');
+    const chain = await fetchJson(first.baseUrl, '/allocation/multi-step', chainFixture.request);
+    const chainId = trackedId(chain, 200);
+    assert.equal(chain.body.candidates[0].moves.length, 3);
+    const chainRecord = await readRecord(first.baseUrl, chainId);
+    checkRecord(chainRecord, 'multi-step', chainFixture.request, chain);
+    records.set(chainId, chainRecord);
     console.log('PASS: direct, swap, scoring and validation-error runs were stored in local MongoDB.');
 
     await stopChild(first.child, ownedChildren);
@@ -235,7 +242,22 @@ async function checkPersistence() {
     assert.deepEqual(await readRecord(restarted.baseUrl, directId), directRecord);
     const repeatedRecord = await readRecord(restarted.baseUrl, repeatedId);
     checkRecord(repeatedRecord, 'direct', directFixture.request, repeated);
-    assert.equal(await mongo.db(databaseName).collection('optimization_runs').countDocuments(), 5);
+    assert.equal(await mongo.db(databaseName).collection('optimization_runs').countDocuments(), 6);
+    const window = new URLSearchParams({
+      from: new Date(Date.parse(directRecord.createdAt) - 1000).toISOString(),
+      to: new Date(Date.now() + 1000).toISOString(),
+    });
+    const analytics = await fetchJson(restarted.baseUrl, `/allocation/analytics?${window}`);
+    assert.equal(analytics.status, 200);
+    assert.equal(analytics.body.totals.runs, 6);
+    assert.equal(analytics.body.totals.completed, 5);
+    assert.equal(analytics.body.totals.errors, 1);
+    assert.equal(analytics.body.operations['multi-step'], 1);
+    assert.equal(analytics.body.searchOutcomes.completeWithCandidates, 4);
+    assert.equal(analytics.body.totals.candidateOccurrences, 5);
+    assert.equal(analytics.body.candidateStatuses.pending, 5);
+    assert.equal(analytics.body.candidateStatuses.valid, 0);
+    console.log('PASS: bounded-search history survived restart and real MongoDB analytics match all six known runs.');
     console.log('PASS: unknown runs return 404 and a repeated search creates a new immutable run with the same candidate ID.');
   } catch (error) {
     failure = error;

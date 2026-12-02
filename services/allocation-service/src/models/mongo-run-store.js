@@ -39,6 +39,30 @@ class MongoRunStore {
       throw storageUnavailable();
     }
   }
+
+  async listSummaries({ from, to, limit = 1001 } = {}) {
+    const validDate = (value) => typeof value === 'string'
+      && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+    if (!validDate(from) || !validDate(to) || Date.parse(to) <= Date.parse(from)
+        || Date.parse(to) - Date.parse(from) > 31 * 24 * 60 * 60 * 1000
+        || !Number.isInteger(limit) || limit < 1 || limit > 1001) {
+      throw new AllocationInputError(422, 'INVALID_INPUT', 'The analytics range or record limit is invalid.');
+    }
+    try {
+      const records = await this.collection.find({ createdAt: { $gte: from, $lt: to } }, {
+        projection: {
+          _id: 0, schemaVersion: 1, historical: 1, operation: 1, status: 1, createdAt: 1,
+          elapsedMs: 1, mode: 1, candidateCount: 1, validatedCount: 1,
+          'response.candidates.validationStatus': 1,
+          'response.rankedCandidates.validationStatus': 1,
+        },
+        maxTimeMS: 5000,
+      }).sort({ createdAt: -1, _id: -1 }).limit(limit).toArray();
+      return structuredClone(records);
+    } catch {
+      throw storageUnavailable();
+    }
+  }
 }
 
 async function createRunStoreFromEnv(env = process.env) {
@@ -63,6 +87,7 @@ async function createRunStoreFromEnv(env = process.env) {
     await database.command({ ping: 1 });
     const collection = database.collection('optimization_runs');
     await collection.createIndex({ scenarioId: 1, createdAt: -1 });
+    await collection.createIndex({ createdAt: -1, _id: -1 });
     return new MongoRunStore({ collection, close: () => client.close() });
   } catch {
     if (client) await client.close().catch(() => {});

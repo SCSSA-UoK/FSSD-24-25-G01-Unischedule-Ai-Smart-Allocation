@@ -1,7 +1,6 @@
 const { AllocationInputError } = require('../validation/allocation-input');
 const { createCandidateId } = require('./candidate-id');
-const { evaluateRoomChecks } = require('./room-checks');
-const { buildSingleDisplacementCandidate } = require('./single-displacement');
+const { canonicalMoves, inspectFinalAssignment, hasCausalDisplacements, planKind } = require('./room-plan');
 
 const SCORING_POLICY = Object.freeze({
   version: 'allocation-cost-v1',
@@ -22,7 +21,7 @@ function checkSubmittedPlan(input, candidate, sessions, rooms) {
   if (!targetMove || new Set(candidate.moves.map((move) => move.sessionId)).size !== candidate.moves.length) {
     rejectCandidate(candidate, 'A plan must move the affected session exactly once.');
   }
-  if (candidate.moves.length - 1 > input.request.allowedMoveCount) {
+  if (candidate.moves.length - 1 > Math.min(input.request.allowedMoveCount, 2)) {
     rejectCandidate(candidate, 'The plan exceeds the allowed number of displaced sessions.');
   }
   for (const move of candidate.moves) {
@@ -42,23 +41,16 @@ function checkSubmittedPlan(input, candidate, sessions, rooms) {
     rejectCandidate(candidate, 'Candidate identity does not match the moves and snapshot versions.');
   }
 
-  const targetRoom = rooms.get(targetMove.toRoomId);
-  const check = evaluateRoomChecks(targetRoom, input.affectedSession, {
-    sessions: input.snapshot.sessions, restrictions: input.snapshot.restrictions,
-  });
-  if (candidate.moves.length === 1) {
-    if (!check.eligible) rejectCandidate(candidate, 'The direct plan fails local room checks.');
-    return { kind: 'direct', moves: structuredClone(candidate.moves) };
+  if (!hasCausalDisplacements(input, candidate.moves)) {
+    rejectCandidate(candidate, 'Each displaced session must free a destination required by the affected session or its blockers.');
   }
-
-  const blockerMove = candidate.moves.find((move) => move.sessionId !== targetMove.sessionId);
-  if (!check.suitable || check.blockingSessionIds.length !== 1
-      || check.blockingSessionIds[0] !== blockerMove.sessionId) {
-    rejectCandidate(candidate, 'A relocation must move the single original blocker of the target room.');
+  if (!inspectFinalAssignment(input, candidate.moves).eligible) {
+    rejectCandidate(candidate, 'The complete final assignment fails local room checks.');
   }
-  const plan = buildSingleDisplacementCandidate(input, targetMove.toRoomId, blockerMove.sessionId, blockerMove.toRoomId);
-  if (!plan) rejectCandidate(candidate, 'The complete final assignment fails local room checks.');
-  return { kind: plan.kind, moves: plan.moves };
+  return {
+    kind: planKind(candidate.moves, input.affectedSession.sessionId),
+    moves: canonicalMoves(candidate.moves, input.affectedSession.sessionId),
+  };
 }
 
 function scorePlan(input, candidate, sessions, rooms) {

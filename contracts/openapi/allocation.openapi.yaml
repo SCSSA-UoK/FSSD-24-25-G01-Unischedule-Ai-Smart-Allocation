@@ -1,27 +1,33 @@
 openapi: 3.1.0
 info:
   title: Allocation service contract
-  version: 0.8.0
+  version: 0.9.0
   description: >-
-    Draft for team review. Health, direct candidates, single-displacement room
-    swaps and explained fixed scoring are implemented with fictional snapshots.
-    A guarded validation adapter is implemented, but the proposed Platform peer
-    endpoint and live input contract are absent. Default validation is unavailable;
-    explicit fixture tests cannot create authoritative valid results. Authentication
-    on Allocation and live integration remain unimplemented. Optional MongoDB
-    persistence stores allocation-owned final run records and embedded responses;
-    it is disabled by default. Existing POST bodies are unchanged. POST responses
-    report X-Allocation-Persistence; enabled storage supplies X-Allocation-Run-Id
-    for accepted parsed requests, including operation errors, and a Location on
-    success. Rejected input is not stored. Success follows acknowledged
-    storage; failures are explicit, with no automatic memory fallback. One final
-    document is inserted atomically: no running record or crash recovery is claimed,
-    and a crash before insertion may leave no record. ALLOCATION_PERSISTENCE=mongodb
-    opts in; MONGODB_URI is server-only and ALLOCATION_DB defaults to allocation_db,
-    restricted to names beginning allocation_. Generation and scoring stay pending.
-    A read-only fixture catalog and dated session summaries support the explorer;
-    these GET requests neither persist runs nor establish live availability.
-    Allocation never writes bookings or another service's database.
+    Fixture allocation module with direct, single-displacement and bounded
+    two-displacement search, explained scoring, historical run analytics,
+    comparison previews and optional MongoDB history. The proposed live Platform
+    validation and authentication contracts remain unavailable; all generated
+    proposals stay pending. Draft for team review. Health, direct candidates,
+    single-displacement room swaps and explained fixed scoring are implemented
+    with fictional snapshots. A guarded validation adapter is implemented, but
+    the proposed Platform peer endpoint and live input contract are absent.
+    Default validation is unavailable; explicit fixture tests cannot create
+    authoritative valid results. Authentication on Allocation and live
+    integration remain unimplemented. Optional MongoDB persistence stores
+    allocation-owned final run records and embedded responses; it is disabled by
+    default. Existing POST bodies are unchanged. POST responses report
+    X-Allocation-Persistence; enabled storage supplies X-Allocation-Run-Id for
+    accepted parsed requests, including operation errors, and a Location on
+    success. Rejected input is not stored. Success follows acknowledged storage;
+    failures are explicit, with no automatic memory fallback. One final document
+    is inserted atomically: no running record or crash recovery is claimed, and
+    a crash before insertion may leave no record. ALLOCATION_PERSISTENCE=mongodb
+    opts in; MONGODB_URI is server-only and ALLOCATION_DB defaults to
+    allocation_db, restricted to names beginning allocation_. Generation and
+    scoring stay pending. A read-only fixture catalog and dated session
+    summaries support the explorer; these GET requests neither persist runs nor
+    establish live availability. Allocation never writes bookings or another
+    service's database.
 servers:
   - url: http://localhost:4001
 paths:
@@ -49,12 +55,13 @@ paths:
       x-implementation-status: implemented
       description: >-
         Fixture-only direct room search at the affected session's original time.
-        Known default scenarios are scenario-direct-001, scenario-relocation-001,
-        scenario-equipment-001, scenario-no-solution-001 and scenario-swap-001; unknown scenarios
-        return 404 without falling back to another fixture. Each pending proposal
-        moves only the target to a different eligible room. No existing session
-        is displaced. Room checks do not establish lecturer/group availability
-        or whole-plan validity. Only actual Platform validation could mark a
+        Known default scenarios are scenario-direct-001,
+        scenario-relocation-001, scenario-equipment-001,
+        scenario-no-solution-001 and scenario-swap-001; unknown scenarios return
+        404 without falling back to another fixture. Each pending proposal moves
+        only the target to a different eligible room. No existing session is
+        displaced. Room checks do not establish lecturer/group availability or
+        whole-plan validity. Only actual Platform validation could mark a
         proposal valid; this endpoint always returns pending. Requires JSON.
       requestBody:
         required: true
@@ -107,7 +114,8 @@ paths:
         changes, multi-step search, scoring, booking writes or authoritative
         validation occur. Requires JSON and the same fixture catalog as direct
         search. With valid inputs, allowedMoveCount 0 returns a complete empty
-        200 result with a reason; positive values still displace only one session.
+        200 result with a reason; positive values still displace only one
+        session.
       requestBody:
         required: true
         content:
@@ -149,18 +157,19 @@ paths:
       x-implementation-status: implemented
       description: >-
         Fixture-only scoring of up to 50 submitted direct or single-displacement
-        plans against one scenario revision and facilities version. Requires JSON.
-        Scoring accepts explicit plans, not candidateIds for cross-run lookup.
-        Candidate IDs may recur in separately stored runs. Sources, unchanged original times,
-        target membership, original blockers, content IDs and copied final room
-        assignments are rechecked before scoring. A content hash is not an
-        authentication signature. Invalid plans reject the whole batch with 422
-        INVALID_CANDIDATE; no partial ranking is returned. Version mismatches
-        reject even an empty batch, including 409 STALE_FACILITIES. Strict input
-        validation rejects caller-supplied status, kind, counts, reasons or costs.
-        Lower cost wins, then candidate ID in stable code-point order. Ranking is
-        limited to submitted plans and never establishes validity, approval or a
-        global optimum. Generation endpoints retain their unscored responses.
+        plans against one scenario revision and facilities version. Requires
+        JSON. Scoring accepts explicit plans, not candidateIds for cross-run
+        lookup. Candidate IDs may recur in separately stored runs. Sources,
+        unchanged original times, target membership, original blockers, content
+        IDs and copied final room assignments are rechecked before scoring. A
+        content hash is not an authentication signature. Invalid plans reject
+        the whole batch with 422 INVALID_CANDIDATE; no partial ranking is
+        returned. Version mismatches reject even an empty batch, including 409
+        STALE_FACILITIES. Strict input validation rejects caller-supplied
+        status, kind, counts, reasons or costs. Lower cost wins, then candidate
+        ID in stable code-point order. Ranking is limited to submitted plans and
+        never establishes validity, approval or a global optimum. Generation
+        endpoints retain their unscored responses.
       requestBody:
         required: true
         content:
@@ -184,7 +193,8 @@ paths:
         '200':
           description: >-
             Explained fixed costs for the submitted eligible plans, all pending.
-            An empty batch returns an empty ranking after snapshot version checks.
+            An empty batch returns an empty ranking after snapshot version
+            checks.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
             X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
@@ -208,23 +218,25 @@ paths:
       x-implementation-status: implemented
       x-peer-contract-status: proposed
       description: >-
-        Guarded whole-plan validation adapter accepting the scoring request shape
-        with at most 10 plans. Requires JSON and a configured validator. The default
-        returns 503 PLATFORM_VALIDATION_UNAVAILABLE. Current inputs are fixture-only;
-        a configured real HTTP validator returns 503 LIVE_INPUTS_REQUIRED without
-        sending fictional scenario IDs. Only an explicit injected fixture/mock
-        validator can produce a success response for adapter tests. Its reported
-        valid maps to pending; invalid and stale are retained as assessments, not
-        recommendations. validatedCandidates is always empty. Evidence must match
-        the whole proposal; identity/move mismatches or inconsistent results return
-        502 PLATFORM_INVALID_RESPONSE. Evidence older than 60 seconds, over 5 seconds
-        in the future, or with mismatched versions is stale. Source versions are
-        reread after the batch; changes reject with 409 rather than returning partial
-        results. Batch deadline exhaustion returns 504. Costs retain their order and
-        never establish validity or approval. No booking writes or Allocation route
-        authentication are implemented. Proposed peer POST /api/scenarios/{scenarioId}/validate
-        and bearer-token authentication await Member 1 agreement; no live compatibility
-        is claimed. PLATFORM_VALIDATION_BASE_URL, PLATFORM_VALIDATION_TOKEN and timeout
+        Guarded whole-plan validation adapter accepting the scoring request
+        shape with at most 10 plans. Requires JSON and a configured validator.
+        The default returns 503 PLATFORM_VALIDATION_UNAVAILABLE. Current inputs
+        are fixture-only; a configured real HTTP validator returns 503
+        LIVE_INPUTS_REQUIRED without sending fictional scenario IDs. Only an
+        explicit injected fixture/mock validator can produce a success response
+        for adapter tests. Its reported valid maps to pending; invalid and stale
+        are retained as assessments, not recommendations. validatedCandidates is
+        always empty. Evidence must match the whole proposal; identity/move
+        mismatches or inconsistent results return 502 PLATFORM_INVALID_RESPONSE.
+        Evidence older than 60 seconds, over 5 seconds in the future, or with
+        mismatched versions is stale. Source versions are reread after the
+        batch; changes reject with 409 rather than returning partial results.
+        Batch deadline exhaustion returns 504. Costs retain their order and
+        never establish validity or approval. No booking writes or Allocation
+        route authentication are implemented. Proposed peer POST
+        /api/scenarios/{scenarioId}/validate and bearer-token authentication
+        await Member 1 agreement; no live compatibility is claimed.
+        PLATFORM_VALIDATION_BASE_URL, PLATFORM_VALIDATION_TOKEN and timeout
         configuration are server-side settings, never request fields.
       requestBody:
         required: true
@@ -249,7 +261,8 @@ paths:
         '200':
           description: >-
             Explicit fixture-validator assessments only, retaining score order.
-            No candidate is authoritative valid; none enters validatedCandidates.
+            No candidate is authoritative valid; none enters
+            validatedCandidates.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
             X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
@@ -297,10 +310,11 @@ paths:
       x-implementation-status: implemented
       description: >-
         Read parsed fictional session requirements and dated intervals for one
-        known scenario. Scenario/facilities revisions identify the input context,
-        not proof of scheduling validity. Invalid room references fail explicitly.
-        The response omits fixture expected answers, saved request examples, room
-        inventories and generated candidates. No persistence or timetable writes.
+        known scenario. Scenario/facilities revisions identify the input
+        context, not proof of scheduling validity. Invalid room references fail
+        explicitly. The response omits fixture expected answers, saved request
+        examples, room inventories and generated candidates. No persistence or
+        timetable writes.
       parameters:
         - name: scenarioId
           in: path
@@ -328,14 +342,15 @@ paths:
       x-implementation-status: implemented
       description: >-
         Read one allocation-owned historical final run. Persistence is disabled
-        by default (503 RUN_STORAGE_UNAVAILABLE); an enabled store with no matching
-        record returns 404 RUN_NOT_FOUND. Only lowercase run-prefixed UUIDv4 IDs are
-        accepted. The public record excludes MongoDB _id and configuration details.
-        It embeds the exact final response or a sanitized error, plus accepted input
-        and execution metadata. Reading history does not call upstream services,
-        refresh validation evidence or upgrade fixture proposals to authority.
-        Candidate identities can repeat across runs. MongoDB inserts one complete
-        record; a process crash before insertion is not recoverable through this API.
+        by default (503 RUN_STORAGE_UNAVAILABLE); an enabled store with no
+        matching record returns 404 RUN_NOT_FOUND. Only lowercase run-prefixed
+        UUIDv4 IDs are accepted. The public record excludes MongoDB _id and
+        configuration details. It embeds the exact final response or a sanitized
+        error, plus accepted input and execution metadata. Reading history does
+        not call upstream services, refresh validation evidence or upgrade
+        fixture proposals to authority. Candidate identities can repeat across
+        runs. MongoDB inserts one complete record; a process crash before
+        insertion is not recoverable through this API.
       parameters:
         - name: runId
           in: path
@@ -357,6 +372,111 @@ paths:
         '422': { $ref: '#/components/responses/ErrorResponse' }
         '503': { $ref: '#/components/responses/ErrorResponse' }
         '500': { $ref: '#/components/responses/ErrorResponse' }
+  /allocation/multi-step:
+    post:
+      operationId: generateBoundedAllocationCandidates
+      x-implementation-status: implemented
+      description: Breadth-first search over copied final assignments at original
+        session times. At most min(allowedMoveCount,2) other distinct lectures
+        move; the default maximum is 500 unique queued states. Repeated
+        assignment states are deduplicated and no session is relocated twice
+        within a state. Valid rotations and non-overlapping reuse of a
+        destination are allowed. Every moved session is checked for its own full
+        interval. Time, state and candidate limits report truncation. A complete
+        search is only complete inside its fixed depth, never proof of a global
+        optimum. The existing direct and single-displacement endpoints retain
+        their scopes. No booking write or authoritative validation occurs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateRequest"
+            example:
+              scenarioId: scenario-chain-001
+              scenarioRevision: 3
+              affectedSessionId: S007
+              allowedMoveCount: 2
+              limits:
+                maxCandidates: 10
+                timeoutMs: 2000
+      responses:
+        "200":
+          description: Locally eligible pending plans found within the fixed displacement
+            bound; incomplete budgets are marked truncated.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MultiStepResponse"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/ErrorResponse"
+        "413":
+          $ref: "#/components/responses/ErrorResponse"
+        "415":
+          $ref: "#/components/responses/ErrorResponse"
+        "422":
+          $ref: "#/components/responses/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ErrorResponse"
+        "504":
+          $ref: "#/components/responses/ErrorResponse"
+  /allocation/analytics:
+    get:
+      operationId: getAllocationRunAnalytics
+      x-implementation-status: implemented
+      description: Historical metrics from at most the newest 1000 small stored-run
+        summaries, ordered by createdAt and run ID descending. The optional
+        from/to timestamp pair defines a half-open window, default last 7 days,
+        maximum 31 days. Query keys and duplicates are rejected. A sentinel
+        marks a capped sample truncated. Counts are candidate occurrences, not
+        unique plans or applied recoveries. Search outcomes exclude
+        score/validate batches; fixture records cannot establish authoritative
+        valid outcomes. Malformed records and missing latency are reported.
+        Nearest-rank latency percentiles use recorded computation time excluding
+        the final MongoDB insert. Empty latency values are null. MongoDB storage
+        is required; no memory or fabricated-data fallback exists. No
+        utilization, live integration or protected-route authorization is
+        claimed.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Inclusive start, with an explicit offset; must accompany to.
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Exclusive end, with an explicit offset; must accompany from.
+      responses:
+        "200":
+          description: "Bounded historical run measurements with Cache-Control: no-store."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsResponse"
+        "422":
+          $ref: "#/components/responses/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ErrorResponse"
 components:
   headers:
     RequestId:
@@ -367,24 +487,27 @@ components:
       schema: { type: string, const: no-store }
     AllocationPersistence:
       description: Present on allocation POST responses; enabled or explicitly disabled.
-      schema: { type: string, enum: [enabled, disabled] }
+      schema: { type: string, enum: [ enabled, disabled ] }
     AllocationRunId:
-      description: Present for accepted parsed requests when persistence is enabled, including operation errors; storage may still fail.
+      description: Present for accepted parsed requests when persistence is enabled,
+        including operation errors; storage may still fail.
       schema: { $ref: '#/components/schemas/RunId' }
     ResultLocation:
-      description: Present on a successful persisted POST; points to GET /allocation/results/{runId}.
+      description: Present on a successful persisted POST; points to GET
+        /allocation/results/{runId}.
       schema: { type: string }
   responses:
     ErrorResponse:
       description: >-
         Flat JSON error. 400 malformed JSON; 404 missing route or ID; 409 stale
-        scenario or facilities version; 413 body over 100kb; 415 unsupported body
-        encoding or non-JSON request (UNSUPPORTED_MEDIA_TYPE); 422 invalid input,
-        requirements or submitted candidate; 502 malformed or contradictory Platform
-        evidence; 503 failed dependency read, unavailable validation or unavailable
-        run storage; 504 dependency/batch timeout;
-        500 unexpected failure. Input preparation waits at most 5000ms by default,
-        independently of the search-loop budget. Unexpected messages stay generic.
+        scenario or facilities version; 413 body over 100kb; 415 unsupported
+        body encoding or non-JSON request (UNSUPPORTED_MEDIA_TYPE); 422 invalid
+        input, requirements or submitted candidate; 502 malformed or
+        contradictory Platform evidence; 503 failed dependency read, unavailable
+        validation or unavailable run storage; 504 dependency/batch timeout; 500
+        unexpected failure. Input preparation waits at most 5000ms by default,
+        independently of the search-loop budget. Unexpected messages stay
+        generic.
       headers:
         X-Request-Id: { $ref: '#/components/headers/RequestId' }
         X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
@@ -405,18 +528,19 @@ components:
       type: string
       format: date-time
       pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$'
-      description: Real calendar date, whole seconds and explicit UTC offset; not a recurring weekday/time.
+      description: Real calendar date, whole seconds and explicit UTC offset; not a
+        recurring weekday/time.
     Health:
       type: object
       additionalProperties: false
-      required: [status, service]
+      required: [ status, service ]
       properties:
         status: { type: string, const: ok }
         service: { type: string, const: allocation-service }
     ScenarioCatalog:
       type: object
       additionalProperties: false
-      required: [mode, scenarios]
+      required: [ mode, scenarios ]
       properties:
         mode: { type: string, const: fixture }
         scenarios:
@@ -426,7 +550,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [scenarioId, name, affectedSessionId]
+            required: [ scenarioId, name, affectedSessionId ]
             properties:
               scenarioId: { $ref: '#/components/schemas/Id' }
               name: { type: string, minLength: 1, maxLength: 200 }
@@ -434,7 +558,18 @@ components:
     ScenarioSession:
       type: object
       additionalProperties: false
-      required: [sessionId, lecturerId, studentGroupId, roomId, registeredStudents, requiredFacilities, requiredWorkingComputers, startAt, endAt]
+      required:
+        [
+          sessionId,
+          lecturerId,
+          studentGroupId,
+          roomId,
+          registeredStudents,
+          requiredFacilities,
+          requiredWorkingComputers,
+          startAt,
+          endAt
+        ]
       properties:
         sessionId: { $ref: '#/components/schemas/Id' }
         lecturerId: { $ref: '#/components/schemas/Id' }
@@ -455,7 +590,15 @@ components:
     ScenarioSummary:
       type: object
       additionalProperties: false
-      required: [mode, scenarioId, scenarioRevision, facilitiesVersion, timezone, sessions]
+      required:
+        [
+          mode,
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          timezone,
+          sessions
+        ]
       properties:
         mode: { type: string, const: fixture }
         scenarioId: { $ref: '#/components/schemas/Id' }
@@ -470,7 +613,7 @@ components:
     CandidateRequest:
       type: object
       additionalProperties: false
-      required: [scenarioId, scenarioRevision, affectedSessionId, allowedMoveCount]
+      required: [ scenarioId, scenarioRevision, affectedSessionId, allowedMoveCount ]
       properties:
         scenarioId: { $ref: '#/components/schemas/Id' }
         scenarioRevision: { type: integer, minimum: 0, maximum: 9007199254740991 }
@@ -482,7 +625,8 @@ components:
           description: >-
             Maximum other existing sessions displaced, excluding the target.
             Direct search displaces zero. Room-swaps search displaces one when
-            this is positive, or returns a complete empty result when it is zero.
+            this is positive, or returns a complete empty result when it is
+            zero.
         preferences:
           type: object
           additionalProperties: false
@@ -492,9 +636,10 @@ components:
           type: object
           additionalProperties: false
           description: >-
-            Candidates retain stable destination-room ID order up to maxCandidates. timeoutMs is a
-            soft monotonic search-loop budget after input preparation, checked
-            between target rooms and alternate destinations; it cannot interrupt a synchronous room check or bound
+            Candidates retain stable destination-room ID order up to
+            maxCandidates. timeoutMs is a soft monotonic search-loop budget
+            after input preparation, checked between target rooms and alternate
+            destinations; it cannot interrupt a synchronous room check or bound
             total HTTP duration. Dependency reads have a separate timeout.
           properties:
             maxCandidates: { type: integer, minimum: 1, maximum: 50, default: 10 }
@@ -502,7 +647,7 @@ components:
         searchWindow:
           type: object
           additionalProperties: false
-          required: [startAt, endAt]
+          required: [ startAt, endAt ]
           description: >-
             Runtime checks require end after start, at most seven days and full
             containment of the target interval. A wider window does not change
@@ -512,12 +657,13 @@ components:
             endAt: { $ref: '#/components/schemas/OffsetDateTime' }
     ValidationStatus:
       type: string
-      enum: [pending, valid, invalid, stale]
-      description: Only an actual Platform result permits valid; local or fixture checks do not.
+      enum: [ pending, valid, invalid, stale ]
+      description: Only an actual Platform result permits valid; local or fixture
+        checks do not.
     Move:
       type: object
       additionalProperties: false
-      required: [sessionId, fromRoomId, toRoomId, startAt, endAt]
+      required: [ sessionId, fromRoomId, toRoomId, startAt, endAt ]
       properties:
         sessionId: { $ref: '#/components/schemas/Id' }
         fromRoomId:
@@ -531,14 +677,22 @@ components:
       type: object
       description: >-
         Server-derived counts for moved sessions only. The target is excluded
-        from displacedExistingSessions, but included in building changes when
-        it has an original room. A null origin contributes zero building changes.
+        from displacedExistingSessions, but included in building changes when it
+        has an original room. A null origin contributes zero building changes.
         Unused seats are summed at every moved session's destination. Current
         plans preserve original times, so timeChangedSessions is always zero.
         Contributions use the fixed policy; a lower cost cannot excuse a failed
-        local room constraint. Cost is on the ranked candidate, not repeated here.
+        local room constraint. Cost is on the ranked candidate, not repeated
+        here.
       additionalProperties: false
-      required: [displacedExistingSessions, timeChangedSessions, buildingChangedSessions, totalUnusedSeats, weightedCosts]
+      required:
+        [
+          displacedExistingSessions,
+          timeChangedSessions,
+          buildingChangedSessions,
+          totalUnusedSeats,
+          weightedCosts
+        ]
       properties:
         displacedExistingSessions: { type: integer, minimum: 0 }
         timeChangedSessions: { type: integer, minimum: 0 }
@@ -547,7 +701,13 @@ components:
         weightedCosts:
           type: object
           additionalProperties: false
-          required: [displacedExistingSessions, timeChangedSessions, buildingChangedSessions, totalUnusedSeats]
+          required:
+            [
+              displacedExistingSessions,
+              timeChangedSessions,
+              buildingChangedSessions,
+              totalUnusedSeats
+            ]
           properties:
             displacedExistingSessions: { type: number, minimum: 0 }
             timeChangedSessions: { type: number, minimum: 0 }
@@ -561,7 +721,7 @@ components:
         the target's current room; original start/end timestamps are preserved.
         Candidate identity is stable for the same move and snapshot versions.
         These cross-field conditions are enforced by candidate generation.
-      required: [candidateId, validationStatus, displacedExistingSessions, moves, reasons]
+      required: [ candidateId, validationStatus, displacedExistingSessions, moves, reasons ]
       properties:
         candidateId: { $ref: '#/components/schemas/Id' }
         validationStatus: { type: string, const: pending }
@@ -578,15 +738,24 @@ components:
       description: >-
         Complete pending plan: blocker move first, target move second. Each
         session retains its own original start/end timestamps and changes rooms.
-        A swap sends the blocker to the target's non-null original room; otherwise
-        the kind is relocation. Identity hashes both canonical moves and snapshot
-        versions; changing run IDs does not change proposal identity. Final room
-        checks remain local, not Platform validation. No costs are emitted.
-      required: [candidateId, validationStatus, kind, displacedExistingSessions, moves, reasons]
+        A swap sends the blocker to the target's non-null original room;
+        otherwise the kind is relocation. Identity hashes both canonical moves
+        and snapshot versions; changing run IDs does not change proposal
+        identity. Final room checks remain local, not Platform validation. No
+        costs are emitted.
+      required:
+        [
+          candidateId,
+          validationStatus,
+          kind,
+          displacedExistingSessions,
+          moves,
+          reasons
+        ]
       properties:
         candidateId: { $ref: '#/components/schemas/Id' }
         validationStatus: { type: string, const: pending }
-        kind: { type: string, enum: [relocation, swap] }
+        kind: { type: string, enum: [ relocation, swap ] }
         displacedExistingSessions: { type: integer, const: 1 }
         moves:
           type: array
@@ -597,12 +766,36 @@ components:
     RoomCheck:
       type: object
       additionalProperties: false
-      required: [roomId, suitable, available, eligible, effectiveUsableComputers, missingFacilities, activeRestrictionIds, blockingSessionIds, reasons]
+      required:
+        [
+          roomId,
+          suitable,
+          available,
+          eligible,
+          effectiveUsableComputers,
+          missingFacilities,
+          activeRestrictionIds,
+          blockingSessionIds,
+          reasons
+        ]
       properties:
         roomId: { $ref: '#/components/schemas/Id' }
-        suitable: { type: boolean, description: Capacity, equipment and restrictions pass local checks. }
-        available: { type: boolean, description: No other session occupies the room during the target interval. }
-        eligible: { type: boolean, description: Both suitable and available; not whole-plan validity. }
+        suitable:
+          {
+            type: boolean,
+            description: Capacity,
+            equipment and restrictions pass local checks.
+          }
+        available:
+          {
+            type: boolean,
+            description: No other session occupies the room during the target interval.
+          }
+        eligible:
+          {
+            type: boolean,
+            description: Both suitable and available; not whole-plan validity.
+          }
         effectiveUsableComputers: { type: integer, minimum: 0, maximum: 100000 }
         missingFacilities:
           type: array
@@ -621,20 +814,41 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [code, message]
+            required: [ code, message ]
             properties:
               code:
                 type: string
-                enum: [CAPACITY_EXCEEDED, MISSING_FACILITY, INSUFFICIENT_COMPUTERS, ROOM_CLOSED, ROOM_OCCUPIED]
+                enum:
+                  [
+                    CAPACITY_EXCEEDED,
+                    MISSING_FACILITY,
+                    INSUFFICIENT_COMPUTERS,
+                    ROOM_CLOSED,
+                    ROOM_OCCUPIED
+                  ]
               message: { type: string }
     CandidateResponse:
       type: object
       additionalProperties: false
-      required: [runId, mode, scope, validationStatus, scenarioId, scenarioRevision, facilitiesVersion, truncated, candidates, roomChecks, reasons]
+      required:
+        [
+          runId,
+          mode,
+          scope,
+          validationStatus,
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          truncated,
+          candidates,
+          roomChecks,
+          reasons
+        ]
       properties:
         runId:
           $ref: '#/components/schemas/Id'
-          description: Unique per response; retrievable only when persistence is enabled and acknowledged.
+          description: Unique per response; retrievable only when persistence is enabled
+            and acknowledged.
         mode: { type: string, const: fixture }
         scope: { type: string, const: direct-only }
         validationStatus: { type: string, const: pending }
@@ -654,17 +868,32 @@ components:
         roomChecks:
           type: array
           maxItems: 1000
-          description: ID-sorted checks for processed non-current rooms; can be partial when truncated.
+          description: ID-sorted checks for processed non-current rooms; can be partial
+            when truncated.
           items: { $ref: '#/components/schemas/RoomCheck' }
         reasons: { type: array, items: { type: string } }
     SwapResponse:
       type: object
       additionalProperties: false
-      required: [runId, mode, scope, validationStatus, scenarioId, scenarioRevision, facilitiesVersion, truncated, candidates, roomChecks, reasons]
+      required:
+        [
+          runId,
+          mode,
+          scope,
+          validationStatus,
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          truncated,
+          candidates,
+          roomChecks,
+          reasons
+        ]
       properties:
         runId:
           $ref: '#/components/schemas/Id'
-          description: Unique per response; retrievable only when persistence is enabled and acknowledged.
+          description: Unique per response; retrievable only when persistence is enabled
+            and acknowledged.
         mode: { type: string, const: fixture }
         scope: { type: string, const: single-displacement }
         validationStatus: { type: string, const: pending }
@@ -674,8 +903,8 @@ components:
         truncated:
           type: boolean
           description: >-
-            True when an additional complete plan was omitted or the soft
-            search budget expired before completion. Merely finding exactly
+            True when an additional complete plan was omitted or the soft search
+            budget expired before completion. Merely finding exactly
             maxCandidates complete plans does not imply truncation.
         candidates:
           type: array
@@ -687,18 +916,28 @@ components:
           description: >-
             Original-assignment checks for processed prospective target rooms,
             excluding the current room; may be partial when truncated. These
-            occupied-room diagnostics are not final-assignment validation results.
+            occupied-room diagnostics are not final-assignment validation
+            results.
           items: { $ref: '#/components/schemas/RoomCheck' }
         reasons: { type: array, items: { type: string } }
     ScoreRequest:
       type: object
       additionalProperties: false
       description: >-
-        One versioned context for the whole batch. Candidate IDs must be unique;
-        session IDs within each move list must also be unique. Those conditions
-        and unchanged original source/timestamp checks are enforced at runtime.
-        No costs, validation claims or private snapshot data are accepted.
-      required: [scenarioId, scenarioRevision, facilitiesVersion, affectedSessionId, allowedMoveCount, candidates]
+        One versioned context for up to 50 submitted direct or causally
+        connected displacement plans. At most two other lectures may move, with
+        one to three complete moves. Sources, original times, content identity,
+        original-blocker reachability and copied final room eligibility are
+        checked. No caller cost or validation claim is accepted.
+      required:
+        [
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          affectedSessionId,
+          allowedMoveCount,
+          candidates
+        ]
       properties:
         scenarioId: { $ref: '#/components/schemas/Id' }
         scenarioRevision: { type: integer, minimum: 0, maximum: 9007199254740991 }
@@ -713,24 +952,30 @@ components:
     SubmittedCandidate:
       type: object
       additionalProperties: false
-      required: [candidateId, moves]
+      required: [ candidateId, moves ]
       properties:
         candidateId: { $ref: '#/components/schemas/Id' }
         moves:
           type: array
           minItems: 1
-          maxItems: 2
+          maxItems: 3
           items: { $ref: '#/components/schemas/Move' }
     ScoringPolicy:
       type: object
       additionalProperties: false
-      required: [version, weights]
+      required: [ version, weights ]
       properties:
         version: { type: string, const: allocation-cost-v1 }
         weights:
           type: object
           additionalProperties: false
-          required: [displacedExistingSessions, timeChangedSessions, buildingChangedSessions, totalUnusedSeats]
+          required:
+            [
+              displacedExistingSessions,
+              timeChangedSessions,
+              buildingChangedSessions,
+              totalUnusedSeats
+            ]
           properties:
             displacedExistingSessions: { type: number, const: 100 }
             timeChangedSessions: { type: number, const: 200 }
@@ -739,16 +984,26 @@ components:
     RankedCandidate:
       type: object
       additionalProperties: false
-      required: [candidateId, rank, kind, validationStatus, moves, cost, costBreakdown, reasons]
+      required:
+        [
+          candidateId,
+          rank,
+          kind,
+          validationStatus,
+          moves,
+          cost,
+          costBreakdown,
+          reasons
+        ]
       properties:
         candidateId: { $ref: '#/components/schemas/Id' }
         rank: { type: integer, minimum: 1, maximum: 50 }
-        kind: { type: string, enum: [direct, relocation, swap] }
+        kind: { type: string, enum: [ direct, relocation, swap, chain ] }
         validationStatus: { type: string, const: pending }
         moves:
           type: array
           minItems: 1
-          maxItems: 2
+          maxItems: 3
           items: { $ref: '#/components/schemas/Move' }
         cost: { type: number, minimum: 0 }
         costBreakdown: { $ref: '#/components/schemas/CostBreakdown' }
@@ -756,7 +1011,19 @@ components:
     ScoreResponse:
       type: object
       additionalProperties: false
-      required: [runId, mode, scope, validationStatus, scenarioId, scenarioRevision, facilitiesVersion, scoringPolicy, rankedCandidates, reasons]
+      required:
+        [
+          runId,
+          mode,
+          scope,
+          validationStatus,
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          scoringPolicy,
+          rankedCandidates,
+          reasons
+        ]
       properties:
         runId: { $ref: '#/components/schemas/Id' }
         mode: { type: string, const: fixture }
@@ -775,7 +1042,15 @@ components:
       type: object
       additionalProperties: false
       description: Same strict submitted-plan context as scoring, bounded to 10 candidates.
-      required: [scenarioId, scenarioRevision, facilitiesVersion, affectedSessionId, allowedMoveCount, candidates]
+      required:
+        [
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          affectedSessionId,
+          allowedMoveCount,
+          candidates
+        ]
       properties:
         scenarioId: { $ref: '#/components/schemas/Id' }
         scenarioRevision: { type: integer, minimum: 0, maximum: 9007199254740991 }
@@ -790,7 +1065,7 @@ components:
     ValidationConflict:
       type: object
       additionalProperties: false
-      required: [code, message, sessionIds]
+      required: [ code, message, sessionIds ]
       properties:
         code: { $ref: '#/components/schemas/Id' }
         message: { type: string, minLength: 1, maxLength: 500, pattern: '\S' }
@@ -806,10 +1081,21 @@ components:
         Proposed Member 1 peer response, not an implemented Platform endpoint.
         Echoes the complete request proposal and binds evidence to its exact
         identity and moves. valid requires no conflicts; invalid requires at
-        least one conflict. validatedAt is a dated whole-second timestamp with an
-        explicit offset. The adapter checks freshness
-        and versions separately. Fixture/mock responses prove adapter behavior only.
-      required: [scenarioId, scenarioRevision, facilitiesVersion, candidateId, moves, validationStatus, validationReference, validatedAt, conflicts]
+        least one conflict. validatedAt is a dated whole-second timestamp with
+        an explicit offset. The adapter checks freshness and versions
+        separately. Fixture/mock responses prove adapter behavior only.
+      required:
+        [
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          candidateId,
+          moves,
+          validationStatus,
+          validationReference,
+          validatedAt,
+          conflicts
+        ]
       properties:
         scenarioId: { $ref: '#/components/schemas/Id' }
         scenarioRevision: { type: integer, minimum: 0, maximum: 9007199254740991 }
@@ -818,9 +1104,9 @@ components:
         moves:
           type: array
           minItems: 1
-          maxItems: 2
+          maxItems: 3
           items: { $ref: '#/components/schemas/Move' }
-        validationStatus: { type: string, enum: [valid, invalid, stale] }
+        validationStatus: { type: string, enum: [ valid, invalid, stale ] }
         validationReference: { $ref: '#/components/schemas/Id' }
         validatedAt: { $ref: '#/components/schemas/OffsetDateTime' }
         conflicts:
@@ -830,10 +1116,19 @@ components:
     ValidationEvidence:
       type: object
       additionalProperties: false
-      required: [source, reportedStatus, validationReference, validatedAt, scenarioRevision, facilitiesVersion, conflicts]
+      required:
+        [
+          source,
+          reportedStatus,
+          validationReference,
+          validatedAt,
+          scenarioRevision,
+          facilitiesVersion,
+          conflicts
+        ]
       properties:
         source: { type: string, const: fixture }
-        reportedStatus: { type: string, enum: [valid, invalid, stale] }
+        reportedStatus: { type: string, enum: [ valid, invalid, stale ] }
         validationReference: { $ref: '#/components/schemas/Id' }
         validatedAt: { $ref: '#/components/schemas/OffsetDateTime' }
         scenarioRevision: { type: integer, minimum: 0, maximum: 9007199254740991 }
@@ -845,16 +1140,27 @@ components:
     AssessedCandidate:
       type: object
       additionalProperties: false
-      required: [candidateId, rank, kind, validationStatus, moves, cost, costBreakdown, reasons, validationEvidence]
+      required:
+        [
+          candidateId,
+          rank,
+          kind,
+          validationStatus,
+          moves,
+          cost,
+          costBreakdown,
+          reasons,
+          validationEvidence
+        ]
       properties:
         candidateId: { $ref: '#/components/schemas/Id' }
         rank: { type: integer, minimum: 1, maximum: 10 }
-        kind: { type: string, enum: [direct, relocation, swap] }
-        validationStatus: { type: string, enum: [pending, invalid, stale] }
+        kind: { type: string, enum: [ direct, relocation, swap, chain ] }
+        validationStatus: { type: string, enum: [ pending, invalid, stale ] }
         moves:
           type: array
           minItems: 1
-          maxItems: 2
+          maxItems: 3
           items: { $ref: '#/components/schemas/Move' }
         cost: { type: number, minimum: 0 }
         costBreakdown: { $ref: '#/components/schemas/CostBreakdown' }
@@ -863,7 +1169,21 @@ components:
     ValidateResponse:
       type: object
       additionalProperties: false
-      required: [runId, mode, scope, validationStatus, scenarioId, scenarioRevision, facilitiesVersion, scoringPolicy, rankedCandidates, reasons, validationSource, validatedCandidates]
+      required:
+        [
+          runId,
+          mode,
+          scope,
+          validationStatus,
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          scoringPolicy,
+          rankedCandidates,
+          reasons,
+          validationSource,
+          validatedCandidates
+        ]
       properties:
         runId: { $ref: '#/components/schemas/Id' }
         mode: { type: string, const: fixture }
@@ -883,7 +1203,7 @@ components:
     RunError:
       type: object
       additionalProperties: false
-      required: [status, code, message, traceId]
+      required: [ status, code, message, traceId ]
       properties:
         status: { type: integer, minimum: 400, maximum: 599 }
         code: { type: string }
@@ -893,18 +1213,44 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        One atomic final insert with embedded candidates/evidence, never a running
-        record. completed includes complete empty searches; truncated is a successful
-        bounded search; error has a sanitized failure and no response. Execution
-        timestamps may include fractional seconds. No raw credentials, headers,
-        environment values or MongoDB _id are exposed. historical is always true;
-        stored validation evidence is not revalidated by lookup.
-      required: [schemaVersion, runId, operation, status, historical, createdAt, completedAt, elapsedMs, scenarioId, scenarioRevision, facilitiesVersion, mode, scoringVersion, limits, request, candidateCount, validatedCount, response, error]
+        One atomic final insert with embedded candidates/evidence, never a
+        running record. completed includes complete empty searches; truncated is
+        a successful bounded search; error has a sanitized failure and no
+        response. Execution timestamps may include fractional seconds. No raw
+        credentials, headers, environment values or MongoDB _id are exposed.
+        historical is always true; stored validation evidence is not revalidated
+        by lookup.
+      required:
+        [
+          schemaVersion,
+          runId,
+          operation,
+          status,
+          historical,
+          createdAt,
+          completedAt,
+          elapsedMs,
+          scenarioId,
+          scenarioRevision,
+          facilitiesVersion,
+          mode,
+          scoringVersion,
+          limits,
+          request,
+          candidateCount,
+          validatedCount,
+          response,
+          error
+        ]
       properties:
         schemaVersion: { type: integer, const: 1 }
         runId: { $ref: '#/components/schemas/RunId' }
-        operation: { type: string, enum: [direct, single-displacement, score, validate] }
-        status: { type: string, enum: [completed, truncated, error] }
+        operation:
+          {
+            type: string,
+            enum: [ direct, single-displacement, multi-step, score, validate ]
+          }
+        status: { type: string, enum: [ completed, truncated, error ] }
         historical: { type: boolean, const: true }
         createdAt: { type: string, format: date-time }
         completedAt: { type: string, format: date-time }
@@ -947,7 +1293,7 @@ components:
     Error:
       type: object
       additionalProperties: false
-      required: [code, message, traceId]
+      required: [ code, message, traceId ]
       properties:
         code: { type: string }
         message: { type: string }
@@ -956,3 +1302,302 @@ components:
           oneOf:
             - { type: object, additionalProperties: true }
             - { type: array, items: { type: object } }
+    BoundedCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - candidateId
+        - kind
+        - validationStatus
+        - displacedExistingSessions
+        - moves
+        - reasons
+      properties:
+        candidateId:
+          $ref: "#/components/schemas/Id"
+        kind:
+          type: string
+          enum:
+            - direct
+            - relocation
+            - swap
+            - chain
+        validationStatus:
+          type: string
+          const: pending
+        displacedExistingSessions:
+          type: integer
+          minimum: 0
+          maximum: 2
+        moves:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/Move"
+        reasons:
+          type: array
+          items:
+            type: string
+    MultiStepResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - runId
+        - mode
+        - scope
+        - validationStatus
+        - scenarioId
+        - scenarioRevision
+        - facilitiesVersion
+        - truncated
+        - candidates
+        - roomChecks
+        - reasons
+        - searchStats
+      properties:
+        runId:
+          $ref: "#/components/schemas/RunId"
+        mode:
+          type: string
+          const: fixture
+        scope:
+          type: string
+          const: bounded-multi-step
+        validationStatus:
+          type: string
+          const: pending
+        scenarioId:
+          $ref: "#/components/schemas/Id"
+        scenarioRevision:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        facilitiesVersion:
+          $ref: "#/components/schemas/Id"
+        truncated:
+          type: boolean
+        candidates:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/BoundedCandidate"
+        roomChecks:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/RoomCheck"
+        reasons:
+          type: array
+          items:
+            type: string
+        searchStats:
+          type: object
+          additionalProperties: false
+          required:
+            - exploredStates
+            - generatedStates
+            - maxStates
+            - maxDisplaced
+          properties:
+            exploredStates: &a1
+              type: integer
+              minimum: 0
+            generatedStates: *a1
+            maxStates:
+              type: integer
+              minimum: 1
+              maximum: 10000
+            maxDisplaced:
+              type: integer
+              minimum: 0
+              maximum: 2
+    AnalyticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - historical
+        - window
+        - maxRuns
+        - truncated
+        - totals
+        - operations
+        - searchOutcomes
+        - candidateStatuses
+        - latency
+        - excluded
+        - limitations
+      properties:
+        source:
+          type: string
+          const: allocation-run-history
+        historical:
+          type: boolean
+          const: true
+        window:
+          type: object
+          additionalProperties: false
+          required:
+            - from
+            - to
+          properties:
+            from:
+              type: string
+              format: date-time
+            to:
+              type: string
+              format: date-time
+        maxRuns:
+          type: integer
+          const: 1000
+        truncated:
+          type: boolean
+        totals:
+          type: object
+          additionalProperties: false
+          required:
+            - runs
+            - completed
+            - truncated
+            - errors
+            - fixtureRuns
+            - unknownModeRuns
+            - candidateOccurrences
+            - validatedCandidateOccurrences
+          properties:
+            runs:
+              type: integer
+              minimum: 0
+            completed:
+              type: integer
+              minimum: 0
+            truncated:
+              type: integer
+              minimum: 0
+            errors:
+              type: integer
+              minimum: 0
+            fixtureRuns:
+              type: integer
+              minimum: 0
+            unknownModeRuns:
+              type: integer
+              minimum: 0
+            candidateOccurrences:
+              type: integer
+              minimum: 0
+            validatedCandidateOccurrences:
+              type: integer
+              minimum: 0
+        operations:
+          type: object
+          additionalProperties: false
+          required:
+            - direct
+            - single-displacement
+            - multi-step
+            - score
+            - validate
+          properties:
+            direct:
+              type: integer
+              minimum: 0
+            single-displacement:
+              type: integer
+              minimum: 0
+            multi-step:
+              type: integer
+              minimum: 0
+            score:
+              type: integer
+              minimum: 0
+            validate:
+              type: integer
+              minimum: 0
+        searchOutcomes:
+          type: object
+          additionalProperties: false
+          required:
+            - completeWithCandidates
+            - completeWithoutCandidates
+            - truncatedWithCandidates
+            - truncatedWithoutCandidates
+            - errors
+          properties:
+            completeWithCandidates:
+              type: integer
+              minimum: 0
+            completeWithoutCandidates:
+              type: integer
+              minimum: 0
+            truncatedWithCandidates:
+              type: integer
+              minimum: 0
+            truncatedWithoutCandidates:
+              type: integer
+              minimum: 0
+            errors:
+              type: integer
+              minimum: 0
+        candidateStatuses:
+          type: object
+          additionalProperties: false
+          required:
+            - pending
+            - invalid
+            - stale
+            - valid
+            - unclassified
+          properties:
+            pending:
+              type: integer
+              minimum: 0
+            invalid:
+              type: integer
+              minimum: 0
+            stale:
+              type: integer
+              minimum: 0
+            valid:
+              type: integer
+              minimum: 0
+            unclassified:
+              type: integer
+              minimum: 0
+        latency:
+          type: object
+          additionalProperties: false
+          required:
+            - sampleCount
+            - p50Ms
+            - p95Ms
+            - maxMs
+          properties:
+            sampleCount:
+              type: integer
+              minimum: 0
+            p50Ms: &a1
+              anyOf:
+                - type: number
+                  minimum: 0
+                - type: "null"
+            p95Ms: *a1
+            maxMs: *a1
+        excluded:
+          type: object
+          additionalProperties: false
+          required:
+            - invalidRecords
+            - missingLatency
+          properties:
+            invalidRecords:
+              type: integer
+              minimum: 0
+            missingLatency:
+              type: integer
+              minimum: 0
+        limitations:
+          type: array
+          items:
+            type: string

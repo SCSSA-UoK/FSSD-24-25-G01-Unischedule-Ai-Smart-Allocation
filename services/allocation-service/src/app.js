@@ -3,6 +3,7 @@ const { healthRouter } = require('./routes/health');
 const { createCandidateRouter } = require('./routes/candidates');
 const { createResultRouter } = require('./routes/results');
 const { createScenarioRouter } = require('./routes/scenarios');
+const { createAnalyticsRouter } = require('./routes/analytics');
 const { traceId } = require('./middleware/trace-id');
 const { notFound, errorHandler } = require('./middleware/error-handler');
 
@@ -21,6 +22,7 @@ function createApp({ clients, searchOptions, validationClient, validationOptions
   app.use(createScenarioRouter({ clients, searchOptions }));
   app.use(createCandidateRouter({ clients, searchOptions, validationClient, validationOptions, runStore }));
   app.use(createResultRouter({ runStore }));
+  app.use(createAnalyticsRouter({ runStore }));
   app.use(notFound);
   app.use(errorHandler);
   return app;

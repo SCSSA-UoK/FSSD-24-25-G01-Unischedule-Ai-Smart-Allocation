@@ -10,6 +10,8 @@ const SCENARIO_NAMES = {
   'single-swap': 'Room swap',
   'equipment-failure': 'Equipment failure',
   'no-solution': 'No solution',
+  'two-displacement': 'Two-displacement chain',
+  'multiple-options': 'Multiple room options',
 };
 
 function unavailable() {
