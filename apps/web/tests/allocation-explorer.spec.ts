@@ -280,7 +280,7 @@ test('the proxy bounds an unfinished request stream and never forwards unsupport
   } finally {
     ownedRequest?.destroy();
   }
-  for (const operation of ['validate', 'apply', 'score']) {
+  for (const operation of ['apply', 'delete', 'timetables']) {
     const denied = await request.post(`/allocation/api/${operation}`, { data: {} });
     expect(denied.status()).toBe(404);
   }

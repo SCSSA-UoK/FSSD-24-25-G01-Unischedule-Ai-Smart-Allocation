@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, ArrowUpRight, Building2, Clock3, Info, LoaderCircle, Search, Users } from "lucide-react";
 import { AllocationApiError, findRooms, getScenario, getScenarios } from "./_lib/client";
 import type { RoomCandidate, ScenarioChoice, ScenarioDetails, SearchResult } from "./_lib/types";
+import { saveComparisonDraft } from "./_lib/comparison-transfer";
 import styles from "./allocation.module.css";
 
 const localTime = (value: string) => new Intl.DateTimeFormat("en-GB", {
@@ -24,7 +26,7 @@ function ErrorNotice({ error }: { error: AllocationApiError }) {
 }
 
 function CandidateCard({ candidate, index }: { candidate: RoomCandidate; index: number }) {
-  const label = candidate.kind === "swap" ? "Room swap" : candidate.kind === "relocation" ? "Relocation" : "Direct room";
+  const label = candidate.kind === "chain" ? "Two-displacement chain" : candidate.kind === "swap" ? "Room swap" : candidate.kind === "relocation" ? "Relocation" : "Direct room";
   return <article className={styles.candidate}>
     <div className={styles.candidateHeader}>
       <div><span className={styles.eyebrow}>OPTION {index + 1}</span><h3>{label}</h3></div>
@@ -43,6 +45,7 @@ function CandidateCard({ candidate, index }: { candidate: RoomCandidate; index: 
 }
 
 export default function AllocationExplorer() {
+  const router = useRouter();
   const [catalog, setCatalog] = useState<ScenarioChoice[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<AllocationApiError | null>(null);
@@ -53,7 +56,7 @@ export default function AllocationExplorer() {
   const [scenarioError, setScenarioError] = useState<AllocationApiError | null>(null);
   const [scenarioAttempt, setScenarioAttempt] = useState(0);
   const [sessionId, setSessionId] = useState("");
-  const [kind, setKind] = useState<"direct" | "swap">("direct");
+  const [kind, setKind] = useState<"direct" | "swap" | "multi">("direct");
   const [allowance, setAllowance] = useState(0);
   const [maxCandidates, setMaxCandidates] = useState("10");
   const [timeoutMs, setTimeoutMs] = useState("2000");
@@ -131,14 +134,28 @@ export default function AllocationExplorer() {
 
   const selected = scenario?.sessions.find((session) => session.sessionId === sessionId);
 
+  function compareOptions() {
+    if (!result || !scenario) return;
+    try {
+      saveComparisonDraft({
+        scenarioId: result.data.scenarioId, scenarioRevision: result.data.scenarioRevision,
+        affectedSessionId: sessionId, allowedMoveCount: kind === "direct" ? 0 : allowance,
+        limits: { maxCandidates: Number(maxCandidates), timeoutMs: Number(timeoutMs) },
+      }, result);
+      router.push("/allocation/compare");
+    } catch {
+      setSearchError(new AllocationApiError("Your browser could not keep the comparison draft. Allow session storage and try again."));
+    }
+  }
+
   return <div className={styles.shell}>
     <header className={styles.header}>
       <Link href="/" className={styles.brand}><span className={styles.brandIcon}><Building2 size={23} aria-hidden="true" /></span><span>UniSchedule <b>AI</b><small>Room allocation</small></span></Link>
-      <Link href="/" className={styles.backLink}>Timetable explorer <ArrowUpRight size={16} aria-hidden="true" /></Link>
+      <nav className={styles.nav}><Link href="/allocation/analytics" className={styles.backLink}>Run analytics</Link><Link href="/" className={styles.backLink}>Timetable explorer <ArrowUpRight size={16} aria-hidden="true" /></Link></nav>
     </header>
     <main>
       <section className={styles.hero}>
-        <div><p className={styles.eyebrow}>ROOMS &amp; RECOVERY</p><h1>Allocation explorer</h1><p>Find a suitable room or explore moving one other lecture.</p></div>
+        <div><p className={styles.eyebrow}>ROOMS &amp; RECOVERY</p><h1>Allocation explorer</h1><p>Find a suitable room and compare bounded recovery proposals.</p></div>
         <span className={styles.fixtureBadge}><span /> Fixture data</span>
       </section>
       <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>These are fictional scenarios. Proposals are pending Platform validation and do not change timetable bookings.</p></div>
@@ -160,11 +177,11 @@ export default function AllocationExplorer() {
                 {scenario?.sessions.map((session) => <option key={session.sessionId} value={session.sessionId}>{session.sessionId} · {session.registeredStudents} students</option>)}
               </select>
               <label htmlFor="allocation-kind">Search type</label>
-              <select id="allocation-kind" value={kind} onChange={(event) => { clearSearch(); const next = event.target.value as "direct" | "swap"; setKind(next); setAllowance(next === "swap" ? 1 : 0); }}>
-                <option value="direct">Direct room</option><option value="swap">One lecture relocation or swap</option>
+              <select id="allocation-kind" value={kind} onChange={(event) => { clearSearch(); const next = event.target.value as "direct" | "swap" | "multi"; setKind(next); setAllowance(next === "multi" ? 2 : next === "swap" ? 1 : 0); }}>
+                <option value="direct">Direct room</option><option value="swap">One lecture relocation or swap</option><option value="multi">Bounded search (up to two other lectures)</option>
               </select>
-              {kind === "swap" && <><label htmlFor="allocation-allowance">Other lectures allowed</label><select id="allocation-allowance" value={allowance} onChange={(event) => { clearSearch(); setAllowance(Number(event.target.value)); }}>
-                <option value={0}>0 — keep other lectures in place</option><option value={1}>1 — allow one lecture to move</option>
+              {kind !== "direct" && <><label htmlFor="allocation-allowance">Other lectures allowed</label><select id="allocation-allowance" value={allowance} onChange={(event) => { clearSearch(); setAllowance(Number(event.target.value)); }}>
+                <option value={0}>0 — keep other lectures in place</option><option value={1}>1 — allow one lecture to move</option>{kind === "multi" && <option value={2}>2 — allow two lectures to move</option>}
               </select></>}
               <p className={styles.help}>Every lecture keeps its original start and end time.</p>
               <details className={styles.limits}><summary>Search limits</summary><div className={styles.limitFields}>
@@ -203,6 +220,8 @@ export default function AllocationExplorer() {
               {result.data.truncated && <div className={styles.warning}><strong>Search incomplete</strong><p>Only a limited set of alternatives is shown because a result or time limit was reached. This does not prove that no solution exists.</p></div>}
               {!result.data.candidates.length && <div className={styles.empty}><Building2 size={28} aria-hidden="true" /><h3>{result.data.truncated ? "No options found in the checked search" : result.data.scope === "direct-only" ? "No suitable empty room found" : "No single-displacement plan found"}</h3><p>{result.data.scope === "direct-only" ? "A relocation may still be possible. Try the relocation search to explore moving one other lecture." : "Review the move allowance and room rejection reasons below."}</p></div>}
               <div className={styles.candidates}>{result.data.candidates.map((candidate, index) => <CandidateCard key={candidate.candidateId} candidate={candidate} index={index} />)}</div>
+              {result.data.candidates.length > 0 && <button className={styles.secondary} onClick={compareOptions}>Compare options</button>}
+              {result.data.searchStats && <p className={styles.help}>{result.data.searchStats.exploredStates} assignment states checked. Search is limited to {result.data.searchStats.maxDisplaced} other lectures and {result.data.searchStats.maxStates} generated states.</p>}
               <details className={styles.checks}><summary>Room checks before proposed moves <span>{result.data.roomChecks.length} checked</span></summary>
                 <p className={styles.help}>These checks describe the original room assignments. A relocation can free a room currently marked occupied. {result.data.truncated && "Only part of the search was checked."}</p>
                 {result.data.roomChecks.length ? <div className={styles.tableScroll} tabIndex={0} aria-label="Original room checks"><table><thead><tr><th>Room</th><th>Original status</th><th>Reasons</th></tr></thead><tbody>{result.data.roomChecks.map((check) => <tr key={check.roomId}><td><strong>{check.roomId}</strong></td><td>{check.eligible ? "Suitable and free" : !check.suitable ? "Requirements not met" : "Occupied"}</td><td>{check.reasons.length ? check.reasons.map((reason, index) => <p key={index}>{reason.message}</p>) : "Passes local room checks."}</td></tr>)}</tbody></table></div> : <p className={styles.help}>No rooms were checked for this request.</p>}

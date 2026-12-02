@@ -47,10 +47,17 @@ async function forward(request: Request, path: string[]) {
   const headers = new Headers({ "Cache-Control": "no-store", "X-Request-Id": traceId });
   try {
     const allowed = request.method === "POST"
-      ? path.length === 1 && ["candidates", "room-swaps"].includes(path[0])
-      : path.length === 1 && path[0] === "scenarios"
+      ? path.length === 1 && ["candidates", "room-swaps", "multi-step", "score", "validate"].includes(path[0])
+      : path.length === 1 && ["scenarios", "analytics"].includes(path[0])
         || path.length === 2 && (path[0] === "scenarios" && idPattern.test(path[1]) || path[0] === "results" && runPattern.test(path[1]));
-    if (!allowed || new URL(request.url).search) throw new ProxyError(404, "NOT_FOUND", "Allocation route was not found.");
+    const query = new URL(request.url).searchParams;
+    const analyticsQuery = request.method !== "POST" && path.length === 1 && path[0] === "analytics";
+    if (!allowed || !analyticsQuery && query.size > 0) throw new ProxyError(404, "NOT_FOUND", "Allocation route was not found.");
+    if (analyticsQuery && ([...query.keys()].some((key) => !["from", "to"].includes(key))
+        || query.getAll("from").length > 1 || query.getAll("to").length > 1
+        || [...query.values()].some((value) => value.length > 40))) {
+      throw new ProxyError(422, "INVALID_INPUT", "Use only one from and to timestamp for analytics.");
+    }
     let origin: URL;
     const timeoutMs = Number(process.env.ALLOCATION_API_TIMEOUT_MS ?? "20000");
     try {
@@ -71,7 +78,9 @@ async function forward(request: Request, path: string[]) {
     let upstream: Response;
     let data: unknown;
     try {
-      upstream = await fetch(new URL(`/allocation/${path.join("/")}`, origin), {
+      const target = new URL(`/allocation/${path.join("/")}`, origin);
+      if (analyticsQuery) target.search = query.toString();
+      upstream = await fetch(target, {
         method: request.method === "POST" ? "POST" : "GET", body, cache: "no-store", redirect: "error", signal,
         ...(body !== undefined ? { headers: { "Content-Type": "application/json" } } : {}),
       });

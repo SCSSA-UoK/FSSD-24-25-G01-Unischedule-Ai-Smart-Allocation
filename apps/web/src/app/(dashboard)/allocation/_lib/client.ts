@@ -50,16 +50,16 @@ export async function getScenario(scenarioId: string, signal: AbortSignal): Prom
   return data as ScenarioDetails;
 }
 
-export async function findRooms(kind: "direct" | "swap", input: SearchRequest, facilitiesVersion: string, signal: AbortSignal): Promise<SearchResult> {
-  const { data, headers } = await request(kind === "direct" ? "candidates" : "room-swaps", signal, input);
+export async function findRooms(kind: "direct" | "swap" | "multi", input: SearchRequest, facilitiesVersion: string, signal: AbortSignal): Promise<SearchResult> {
+  const { data, headers } = await request(kind === "direct" ? "candidates" : kind === "swap" ? "room-swaps" : "multi-step", signal, input);
   if (!record(data) || data.mode !== "fixture" || data.validationStatus !== "pending" || !id(data.runId)
-      || data.scope !== (kind === "direct" ? "direct-only" : "single-displacement")
+      || data.scope !== (kind === "direct" ? "direct-only" : kind === "swap" ? "single-displacement" : "bounded-multi-step")
       || data.scenarioId !== input.scenarioId || data.scenarioRevision !== input.scenarioRevision || data.facilitiesVersion !== facilitiesVersion
       || typeof data.truncated !== "boolean" || !strings(data.reasons)
       || !Array.isArray(data.candidates) || data.candidates.length > 50
       || !data.candidates.every((candidate) => record(candidate) && id(candidate.candidateId) && candidate.validationStatus === "pending"
         && count(candidate.displacedExistingSessions) && strings(candidate.reasons) && Array.isArray(candidate.moves)
-        && candidate.moves.length >= 1 && candidate.moves.length <= 2 && candidate.moves.every((move) => record(move)
+        && candidate.moves.length >= 1 && candidate.moves.length <= 3 && candidate.moves.every((move) => record(move)
           && id(move.sessionId) && (move.fromRoomId === null || id(move.fromRoomId)) && id(move.toRoomId)
           && timestamp(move.startAt) && timestamp(move.endAt)))
       || !Array.isArray(data.roomChecks) || !data.roomChecks.every((check) => record(check) && id(check.roomId)

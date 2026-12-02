@@ -5,6 +5,7 @@
 .brand small { display: block; margin-top: 4px; font-size: 12px; color: #64748b; font-weight: 400; }
 .brandIcon { width: 43px; height: 43px; border-radius: 12px; display: grid; place-items: center; background: #285fd0; color: white; }
 .backLink { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; color: #365e9a; font-size: 13px; }
+.nav { display: flex; gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
 .hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 36px 0 24px; }
 .eyebrow { display: block; color: #3568bd; font-weight: 700; font-size: 10px; letter-spacing: 1.5px; margin: 0 0 9px; }
 .hero h1 { max-width: none; font-size: 32px; letter-spacing: -.8px; }

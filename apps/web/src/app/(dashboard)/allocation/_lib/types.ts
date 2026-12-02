@@ -28,7 +28,7 @@ export type SearchRequest = {
 export type RoomMove = { sessionId: string; fromRoomId: string | null; toRoomId: string; startAt: string; endAt: string };
 export type RoomCandidate = {
   candidateId: string;
-  kind?: "relocation" | "swap";
+  kind?: "direct" | "relocation" | "swap" | "chain";
   validationStatus: "pending";
   displacedExistingSessions: number;
   moves: RoomMove[];
@@ -44,7 +44,7 @@ export type RoomCheck = {
 export type SearchResponse = {
   runId: string;
   mode: "fixture";
-  scope: "direct-only" | "single-displacement";
+  scope: "direct-only" | "single-displacement" | "bounded-multi-step";
   validationStatus: "pending";
   scenarioId: string;
   scenarioRevision: number;
@@ -53,6 +53,7 @@ export type SearchResponse = {
   candidates: RoomCandidate[];
   roomChecks: RoomCheck[];
   reasons: string[];
+  searchStats?: { exploredStates: number; generatedStates: number; maxStates: number; maxDisplaced: number };
 };
 export type SearchResult = {
   data: SearchResponse;
