@@ -1,6 +1,6 @@
 # Next.js web app
 
-The shared Next.js App Router application contains the reference timetable explorer at `/`, facilities at `/facilities`, and the allocation explorer at `/allocation`. Login and the shared authenticated gateway are not implemented yet.
+The shared Next.js App Router application contains the reference timetable explorer at `/`, facilities at `/facilities`, and allocation pages at `/allocation`, `/allocation/compare` and `/allocation/analytics`. Login and the shared authenticated gateway are not implemented yet.
 
 Each member develops feature-specific pages and components in the assigned folders.
 
@@ -13,11 +13,11 @@ Shared components and API clients go under `src/components/` and `src/lib/`.
 
 ## Allocation explorer
 
-The allocation page loads its scenario catalog and session requirements from the allocation service. Enrollment, required equipment, working computers, original time, current room and source versions are read-only backend facts. The page supports direct-room search and relocation/swap search involving at most one other lecture; it submits only the supported versioned request fields and search limits.
+The allocation page loads its scenario catalog and session requirements from the allocation service. Enrollment, required equipment, working computers, original time, current room and source versions are read-only backend facts. The page supports direct search, single-displacement recovery and bounded search involving at most two other lectures; it submits only the supported versioned request fields and search limits.
 
 Results show every proposed move, pending validation, original-assignment room checks and rejection reasons. Empty completed searches and truncated searches have different messages. A relocation may legitimately use a room shown as occupied in the original room checks. Inputs clear earlier results, and cancellation plus request guards prevent late responses or duplicate submissions from presenting the wrong result. Failed requests show an error and available trace reference; there is no fixture-answer fallback in the browser.
 
-The scenarios remain fictional fixture data. The page does not approve, apply or validate a timetable change. It distinguishes temporary results from stored runs; a confirmed saved run links to its historical JSON record. Candidate cost comparison, before/after previews and analytics pages remain future work.
+The scenarios remain fictional fixture data. The page does not approve, apply or validate a timetable change. It distinguishes temporary results from stored runs; a confirmed saved run links to its historical JSON record. The comparison page reloads current source versions and sends complete moves to server scoring; an untrusted temporary browser draft never establishes validity. It shows every before/after session, server-calculated costs and stale/invalid states. Analytics reads bounded recorded history, reports empty/unavailable storage and separates fixture candidate occurrences from authoritative outcomes. See the [module handover](../../services/allocation-service/HANDOVER.md).
 
 ### Local setup
 
@@ -41,7 +41,7 @@ Open `http://localhost:3000/allocation`. The default allocation service is `http
 
 ### Allocation connection
 
-The feature-owned Next.js route at `/allocation/api/[...path]` forwards only scenario reads, stored-run lookup and the two implemented search operations to the allocation service. This keeps browser requests on the web origin without changing the existing `/platform-api` rewrite or shared navigation. The handler awaits route parameters using the [Next.js route-handler convention](https://nextjs.org/docs/app/api-reference/file-conventions/route).
+The feature-owned Next.js route at `/allocation/api/[...path]` forwards only scenario reads, stored-run lookup, bounded analytics and direct/single/bounded search, scoring and guarded validation operations to the allocation service. This keeps browser requests on the web origin without changing the existing `/platform-api` rewrite or shared navigation. The handler awaits route parameters using the [Next.js route-handler convention](https://nextjs.org/docs/app/api-reference/file-conventions/route).
 
 | Server variable | Default | Meaning |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Allocation acceptance fixtures
 
-These five datasets are fictional inputs for independent development. Each has explicit dated sessions, physical room facts, constraints and a versioned request. Its `expected` section is hand-written acceptance data; clients do not return it as a generated answer.
+These seven datasets are fictional inputs for independent development. Each has explicit dated sessions, physical room facts, constraints and a versioned request. Its `expected` section is hand-written acceptance data; clients do not return it as a generated answer.
 
 | Fixture name | Scenario ID | Hand-written acceptance story |
 |---|---|---|
@@ -9,14 +9,24 @@ These five datasets are fictional inputs for independent development. Each has e
 | `direct-room` | `scenario-direct-001` | HALL_A is empty and can fit S007 |
 | `equipment-failure` | `scenario-equipment-001` | S002 needs 50 computers; LAB_A has 40 working, and LAB_BACKUP has 60 |
 | `no-solution` | `scenario-no-solution-001` | ROOM_C is closed; the same relocation is unavailable within the allowed move count |
+| `two-displacement` | `scenario-chain-001` | Move S001 to ROOM_C, S003 to ROOM_D and S007 to HALL_A as one three-move proposal |
+| `multiple-options` | `scenario-options-001` | Compare empty ROOM_ALT (70 seats) with HALL_A (80 seats) for the 60-student target |
 
 From the allocation-service directory, run `npm.cmd run preview:input -- <fixture-name>`. This prepares validated input with `mode: "fixture"` and `validationStatus: "pending"`; it does not run allocation search or produce candidates. Fixture names are allowlisted, and returned data is copied so a caller cannot alter the stored example. `npm.cmd test` checks all input adapters, normalizers and schemas.
 
-Use `npm.cmd run preview:rooms -- <fixture-name>` for actual local room screening. The report includes sorted eligible room IDs and physical/booking rejection reasons while retaining fixture mode and pending validation. Tests compare those IDs with the hand-written direct-room expectations: HALL_A for `direct-room`, LAB_BACKUP for `equipment-failure`, and none for the other two cases. An empty list does not prove that no relocation or broader recovery exists. No moves or bookings are produced.
+Use `npm.cmd run preview:rooms -- <fixture-name>` for actual local room screening. The report includes sorted eligible room IDs and physical/booking rejection reasons while retaining fixture mode and pending validation. Direct expectations are HALL_A for `direct-room`, LAB_BACKUP for `equipment-failure`, and HALL_A/ROOM_ALT for `multiple-options`; the recovery-only fixtures have no eligible empty room. An empty list does not prove that no relocation or broader recovery exists. No moves or bookings are produced.
 
-`POST /allocation/candidates` generates direct target-only moves. `POST /allocation/room-swaps` generates single-displacement plans, with both moves together. Use the fixture's `request` as JSON, as shown in the [service API guide](../README.md). Proposals are computed from the inputs, never copied from `expected`; they remain fixture/pending and cause no booking changes. Direct-room and equipment-failure each produce one direct proposal. Single-relocation and single-swap produce a two-move proposal from the swap endpoint. Scoring and authoritative validation are not implemented.
+`POST /allocation/candidates` generates direct target-only moves, `/allocation/room-swaps` generates single-displacement plans, and `/allocation/multi-step` searches at most two displaced lectures. Use the fixture's `request` as JSON, as shown in the [service API guide](../README.md). Proposals are computed from inputs, never copied from `expected`; they remain fixture/pending and cause no booking changes. `/allocation/score` calculates fixed-policy costs from complete locally checked plans. Authoritative live validation remains unavailable.
 
 In `single-swap`, S007's original room is ROOM_C rather than null. The copied final assignment first removes both originals, then checks S001 in ROOM_C and S007 in HALL_A. This is a literal two-way exchange, unlike freeing a hall for an unassigned target. Each lecture keeps its own time interval and requirements; a zero move allowance prevents either plan. The original relocation fixture and shared samples are unchanged.
+
+## Additional recovery and comparison cases
+
+`two-displacement.json` is `scenario-chain-001`: S007 needs HALL_A, S001 moves to ROOM_C and S003 moves from ROOM_C to ROOM_D. Direct and single-displacement searches find no plan; bounded search returns all three moves with cost 203.5. Every move keeps its own original time and requirements.
+
+`multiple-options.json` is `scenario-options-001`: the unassigned 60-student target can use empty ROOM_ALT (70 seats, cost 1) or HALL_A (80 seats, cost 2). It supports real server ranking and switching copied previews without changing source records.
+
+The original five fixture files and shared sample data are unchanged. New acceptance expectations remain separate from generated algorithm results.
 
 ## The relocation example
 

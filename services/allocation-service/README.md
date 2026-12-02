@@ -6,7 +6,7 @@
 
 This service recommends rooms and recovery arrangements. It searches empty rooms, explores moving existing lectures, and compares solutions. It must never update official or simulated timetable bookings. Spring Boot alone validates scheduling and applies administrator-approved simulation changes.
 
-**Available now:** an Express service with `GET /health`, scenario/session reads, direct search at `POST /allocation/candidates`, single-displacement search at `POST /allocation/room-swaps`, explained cost ranking at `POST /allocation/score`, and optional MongoDB run storage with `GET /allocation/results/{runId}`. The web app's `/allocation` explorer loads backend requirements and displays actual search proposals and rejection reasons. [Five fictional fixtures](fixtures/README.md) support independent testing. All proposals remain fixture/pending. Longer move chains, live integration, authentication, comparison previews and analytics pages remain **planned**.
+**Available now:** fixture scenario reads; direct, single-displacement and bounded two-displacement search; complete-plan local checks; fixed scoring; copied before/after comparison; optional MongoDB history; historical run analytics; and reproducible measured benchmarks. Web pages are `/allocation`, `/allocation/compare` and `/allocation/analytics`. [Seven fictional fixtures](fixtures/README.md) exercise these features. Every generated proposal remains pending authoritative Platform validation. Live inputs, authentication, genuine peer validation and Operations application are still outstanding; see the tested [handover and demo](HANDOVER.md).
 
 The Platform validation transport and guarded `POST /allocation/validate` boundary are implemented. Authoritative validation is **not integrated**: the current Platform has no compatible versioned snapshot/validation API or service authentication, and allocation inputs remain fixture-only. The default validation response is an explicit 503. Mock evidence can be exercised through test injection and never creates an authoritative recommendation.
 
@@ -70,7 +70,7 @@ Count each moved session once per applicable component. Exclude the target only 
 
 These fixed weights are an example policy, not university policy or configurable settings. Integer tenths are summed before converting to a decimal cost. Lower costs come first, with candidate ID order breaking ties. Each result includes counts, weighted contributions and the policy version. Fixture scoring compares only the submitted same-revision, same-facilities plans after local room checks. It keeps them pending; a validated recommendation list will require authoritative evidence from Platform.
 
-## 4. Complete example: a lecture needs 100 seats
+## 4. Illustrative example: a lecture needs 100 seats
 
 Create an additional fictional fixture for **2026-11-02 09:00–11:00 Asia/Colombo**. These rooms are additions, not the existing sample rooms.
 
@@ -173,12 +173,13 @@ The [OpenAPI contract](../../contracts/openapi/allocation.openapi.yaml) document
 | GET `/allocation/scenarios/{scenarioId}` | Versioned scenario/session requirements from parsed source snapshots | Implemented, read-only |
 | POST `/allocation/candidates` | Direct room changes from the fixture catalog | Implemented, 200 |
 | POST `/allocation/room-swaps` | One displaced lecture, including a two-way room exchange | Implemented, 200 |
+| POST `/allocation/multi-step` | Bounded original-time search with at most two displaced lectures | Implemented, 200 |
 | POST `/allocation/score` | Recheck submitted plans and rank by explained fixed costs | Implemented, 200 |
 | POST `/allocation/validate` | Whole-plan validation boundary with evidence/freshness checks | Implemented guard; default 503, live integration pending |
 | GET `/allocation/results/{runId}` | Retrieve the historical run and its complete response | Implemented; MongoDB storage must be enabled |
-| GET `/allocation/analytics?from=...&to=...` | Benchmark summaries | Planned |
+| GET `/allocation/analytics?from=...&to=...` | Bounded historical run outcomes and recorded latency | Implemented; storage required |
 
-Send `Content-Type: application/json`. The default resolver accepts only the five fixture scenario IDs in the [fixture guide](fixtures/README.md); an unknown scenario returns 404 instead of falling back to another dataset. Clients can be injected through `createApp({ clients })` for independent tests. Neither endpoint calls timetable mutation or apply APIs.
+Send `Content-Type: application/json`. The default resolver accepts only the seven fixture scenario IDs in the [fixture guide](fixtures/README.md); an unknown scenario returns 404 instead of falling back to another dataset. Clients can be injected through `createApp({ clients })` for independent tests. Neither endpoint calls timetable mutation or apply APIs.
 
 The scenario catalog returns `mode: "fixture"` and `scenarios` with `scenarioId`, `name` and `affectedSessionId`. Scenario details return the actual scenario revision, facilities version, timezone and canonical sessions, including enrollment, required equipment, working-computer requirements, current room and dated intervals. Both read endpoints validate and project source data, use `Cache-Control: no-store`, omit hand-written expectations and do not create run records. The frontend cannot override those requirements by adding fields to a search request.
 
@@ -234,9 +235,15 @@ Both original assignments are removed from a copied schedule before either final
 
 The response retains the common metadata but has `scope: "single-displacement"`. Its `roomChecks` describes original occupancy of processed prospective target rooms, not an approval of the complete plan. Candidate/time limits also apply inside the destination loop; truncation and dependency errors have the same meaning as direct search. This generation endpoint returns no ranking; submit selected plans to `/allocation/score` to compare them. No lecturer/group validation, time changes or longer chains are claimed. These are local room-check proposals pending authoritative Platform validation.
 
+### Bounded two-displacement search
+
+`POST /allocation/multi-step` uses the candidate request shape and searches at most `min(allowedMoveCount, 2)` other lectures. Breadth-first states contain complete room destinations for distinct moved sessions; canonical assignments are deduplicated and a session is never moved twice in a state. Valid room rotations and sharing a room at non-overlapping times are allowed. Both physical requirements and final occupancy are checked for each lecture's full original interval. The default cap is 500 generated states, alongside the existing candidate and soft time limits. State, time or candidate exhaustion reports truncation. A completed empty result is complete only within its fixed displacement bound.
+
+The `scenario-chain-001` fixture needs all three moves: S001 to ROOM_C, S003 to ROOM_D, and S007 to HALL_A. The response has `scope: "bounded-multi-step"`, pending candidates of kind `direct`, `relocation`, `swap` or `chain`, and `searchStats` with explored/generated counts and bounds. Scoring accepts all three moves and requires every extra move to free a destination needed by the target or another required blocker. An unrelated room improvement is rejected. Existing direct and single-displacement endpoint scopes remain unchanged.
+
 ### Scoring submitted plans
 
-`POST /allocation/score` accepts a strict versioned context and up to 50 submitted plans, each containing only `candidateId` and one or two complete `moves`. Stored runs can be retrieved as a whole; this scoring endpoint still accepts complete plans, rather than looking up IDs alone. Project these fields from a generation or stored response; omit generated reasons, status, kind and displacement summaries. Caller-supplied costs, policy weights and validation claims are rejected as unknown fields.
+`POST /allocation/score` accepts a strict versioned context and up to 50 submitted plans, each containing only `candidateId` and one to three complete `moves`. Stored runs can be retrieved as a whole; this scoring endpoint still accepts complete plans, rather than looking up IDs alone. Project these fields from a generation or stored response; omit generated reasons, status, kind and displacement summaries. Caller-supplied costs, policy weights and validation claims are rejected as unknown fields.
 
 ```json
 {
@@ -255,7 +262,7 @@ The response retains the common metadata but has `scope: "single-displacement"`.
 }
 ```
 
-The service reads both source snapshots once, checks scenario and facilities versions, and recomputes candidate identity. IDs identify content; they are not signatures or proof of validity. Each plan must move the target exactly once, match all original source rooms and timestamp strings, change rooms, and respect the displacement allowance. A two-move plan must move the target hall's single original blocker. Local checks replay the complete final assignment, including each displaced lecture's own requirements and full interval. The request fails with 422 if any plan is invalid; no partial ranking is returned. Duplicate candidate/session IDs, malformed data and unknown fields also fail validation. A changed scenario or facilities version returns 409; read failures/timeouts retain 503/504.
+The service reads both source snapshots once, checks scenario and facilities versions, and recomputes candidate identity. IDs identify content; they are not signatures or proof of validity. Each plan must move the target exactly once, match all original source rooms and timestamp strings, change rooms, and respect the displacement allowance. Every displaced lecture must be reachable through original occupancy blockers from the target's proposed destination; all moved sessions must pass complete final-assignment checks. Local checks replay the complete final assignment, including each displaced lecture's own requirements and full interval. The request fails with 422 if any plan is invalid; no partial ranking is returned. Duplicate candidate/session IDs, malformed data and unknown fields also fail validation. A changed scenario or facilities version returns 409; read failures/timeouts retain 503/504.
 
 The response identifies the snapshot and policy, has `scope: "submitted-candidates"`, and returns `rankedCandidates` with one-based ranks, costs, component counts, weighted contributions, moves and explanations. The example costs **103**: one displaced lecture contributes 100 and `(50 - 40) + (80 - 60) = 30` unused seats contribute 3. Its time and building components are zero. A direct 60-student target moving to an 80-seat hall costs **2**. A literal cross-building exchange counts both moved lectures' building changes.
 
@@ -263,11 +270,17 @@ All results stay `mode: "fixture"` and `validationStatus: "pending"`. Ranking co
 
 ### Storing and looking up a run
 
-With storage enabled, the four allocation POST operations save their final result or operational error. `X-Allocation-Persistence: enabled` reports the configured mode; `X-Allocation-Run-Id` identifies an accepted parsed operation, including one that fails. A successful saved response also returns `Location: /allocation/results/{runId}`, and its JSON `runId` matches that resource. Invalid JSON, content types or request schemas do not create runs. `X-Allocation-Persistence: disabled` means run IDs are temporary and no database is contacted; response body shapes otherwise remain the same.
+With storage enabled, the five allocation POST operations save their final result or operational error. `X-Allocation-Persistence: enabled` reports the configured mode; `X-Allocation-Run-Id` identifies an accepted parsed operation, including one that fails. A successful saved response also returns `Location: /allocation/results/{runId}`, and its JSON `runId` matches that resource. Invalid JSON, content types or request schemas do not create runs. `X-Allocation-Persistence: disabled` means run IDs are temporary and no database is contacted; response body shapes otherwise remain the same.
 
 `GET /allocation/results/{runId}` requires a generated lowercase run UUID. It returns 422 for a malformed ID, 503 for disabled/unavailable storage and 404 for an unknown run. A successful response contains the run metadata, parsed `request`, complete `response` or `error`, and `historical: true`, with `Cache-Control: no-store`. MongoDB's internal `_id` is omitted.
 
 Retrieval reproduces historical data and does not refresh validation, promote pending evidence or authorize application. To rescore stored candidates, submit the original complete moves and versioned context to `/allocation/score`; its existing current-source checks still reject changed revisions, facilities or identities. Authentication is not implemented for run lookup, and possession of a UUID is not an access-control policy.
+
+### Historical run analytics
+
+`GET /allocation/analytics` requires MongoDB storage. Optional `from` and `to` offset timestamps must be supplied together, increase, and span no more than 31 days; omission uses the last seven days. The creation-time window is half-open `[from, to)`. At most the newest 1000 small run summaries are used, ordered by creation time and run ID; a sentinel marks a capped sample truncated. Invalid records and missing latency samples are counted explicitly. Disabled or unavailable storage returns 503, never invented charts.
+
+The result includes operation/outcome counts, candidate occurrences and assessment states, and nearest-rank p50/p95/maximum recorded latency. Only direct, single-displacement and bounded search operations contribute to search outcomes. Scoring and validation requests cannot inflate search success. Candidate occurrences can repeat across runs, fixture records cannot establish authoritative validity, and recorded latency excludes the final MongoDB insert. These statistics are not campus utilization or applied recovery measurements. The UI handles empty history, errors, sample limits and date windows.
 
 ### Platform validation adapter
 
@@ -299,12 +312,12 @@ If revision or restrictions change, mark results stale and regenerate/revalidate
 
 The explorer is implemented under `apps/web/src/app/(dashboard)/allocation/` at `/allocation`. It uses a feature-owned same-origin proxy, displays read-only backend requirements and handles pending proposals, both relocation moves, original room checks, loading, cancellation, empty/truncated results and explicit errors. It also distinguishes temporary results from saved historical runs. See the [web setup and browser tests](../../apps/web/README.md). Shared platform rewrites, navigation and other members' pages are unchanged; an authenticated gateway remains a team integration task.
 
-Remaining allocation UI work includes:
+The comparison page rechecks snapshot versions, obtains canonical costs from the server, and previews all moves on copied sessions. Changing the selected option never writes bookings. The analytics page uses the historical endpoint and explicitly reports unavailable storage, empty periods and capped samples. Further integration work includes:
 
 - **Room search:** live versioned scenario/session sources once upstream contracts are available; current fixture requirements remain read-only.
-- **Candidate comparison:** costs, reasons, displaced sessions and valid/pending/invalid states side by side.
-- **Allocation visualization:** before/after room calendar highlighting every move in a chain.
-- **Optimization analytics:** success rate, movement count and direct-versus-swap latency/results.
+- **Candidate comparison:** live authoritative validation once the peer contract is implemented; current fixture scoring and previews remain pending.
+- **Allocation visualization:** optional calendar presentation; the implemented before/after table already shows every moved and unchanged session.
+- **Optimization analytics:** larger reproducible load studies; current stored-run analytics and the [measured fixture benchmark](PERFORMANCE.md) are implemented.
 
 Show revision and validation time, a recommendation-only label, and loading/empty/error/stale states. Link decision actions to Operations. Use agreed platform authentication/gateway routing; never place database credentials in browser code.
 
@@ -428,7 +441,7 @@ The following workflow and tests cover direct search and the broader intended re
 | Revision changes | Stale, no reuse of old approval evidence |
 | Dependency timeout | Explicit error, never invented validity |
 
-For performance testing, generate reproducible snapshots (for example 50, 200 and 1,000 sessions) with a fixed random seed. Compare direct-only, single relocation and bounded multi-step strategies on identical inputs. Record p50/p95 elapsed time, explored states, validation calls, success rate and displaced lectures. Report hardware and search limits; do not invent measurements or promise latency before benchmarking.
+The checked-in benchmark records actual small-fixture measurements; run `npm.cmd run benchmark` to regenerate it. See [performance interpretation](PERFORMANCE.md). For additional performance testing, generate reproducible snapshots (for example 50, 200 and 1,000 sessions) with a fixed random seed. Compare direct-only, single relocation and bounded multi-step strategies on identical inputs. Record p50/p95 elapsed time, explored states, validation calls, success rate and displaced lectures. Report hardware and search limits; do not invent measurements or promise latency before benchmarking.
 
 ## 13. Validation and errors
 
@@ -452,20 +465,20 @@ Sanitize logs. Authentication does not automatically grant administrator privile
 
 ## 15. Final demonstration and member checklist
 
-Demonstrate the 100-seat case: direct search fails, relocation succeeds, both moves appear in the preview, Spring Boot validates, an administrator approves through Operations, and Spring Boot alone changes the simulation. Refresh the platform timetable to prove application; keep the baseline unchanged. Also show a no-solution case.
+Follow the reproducible [handover demonstration](HANDOVER.md): direct search, complete relocation, two real comparison options, three-move chain, error/no-solution cases and stored analytics. Authoritative Platform validation and approved simulation application remain integration dependencies, not completed demo steps.
 
 - [x] Direct search and rejection reasons work with fictional fixture data.
 - [x] Single-displacement and two-way room-swap proposals pass local final-assignment checks with fixtures.
-- [ ] Suitability, swaps and bounded multi-step algorithms are tested.
+- [x] Suitability, swaps and bounded two-displacement algorithms are tested.
 - [ ] Alternative slots preserve duration and respect availability.
 - [x] Fixed-policy costs and component explanations are reproducible with fixture plans.
 - [x] Validation transport and guarded evidence handling are contract-tested without timetable writes.
 - [ ] Real Platform validation and live versioned inputs are integrated with agreed service authentication.
-- [ ] Candidates record IDs, revision, facilities freshness and validation evidence.
-- [ ] Search, comparison, visualization and analytics pages handle errors/empty results.
-- [ ] Owned collections and root environment loading work independently.
+- [x] Candidates record IDs and versions; mocked validation evidence is explicitly labelled.
+- [x] Search, copied comparison previews and analytics handle errors, empty results and stale versions.
+- [x] Owned run storage and root environment loading are verified independently.
 - [x] Optional allocation-owned MongoDB runs survive allocation-service restarts and support historical lookup.
 - [x] Allocation explorer reads backend requirements and handles actual fixture search results, errors, cancellation and limited searches.
-- [ ] Allocation cannot write timetable bookings or call apply.
-- [ ] Contracts, benchmarks and demonstration fixtures are documented.
+- [x] Allocation exposes no booking-write or apply operation; previews modify copies.
+- [x] Contracts, measured benchmarks and reproducible demonstration fixtures are documented.
 - [ ] Team agrees ports, recurrence mapping, weights, auth and search limits.
