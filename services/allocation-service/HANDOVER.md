@@ -39,12 +39,14 @@ To record history and view actual analytics, use a running local MongoDB and set
 
 ```powershell
 $env:ALLOCATION_PERSISTENCE = 'mongodb'
-$env:MONGODB_URI = 'mongodb://127.0.0.1:27017'
+$env:ALLOCATION_MONGODB_URI = 'mongodb://127.0.0.1:27017'
 $env:ALLOCATION_DB = 'allocation_db'
 npm.cmd start
 ```
 
-Storage defaults disabled. A shared MongoDB URI alone does not opt in. Never commit credentials. Disabled storage gives an explicit analytics/history error; the web app does not replace it with invented data.
+For Atlas, put the private connection string in `ALLOCATION_MONGODB_URI` in the ignored root `.env`, alongside `ALLOCATION_PERSISTENCE=mongodb` and `ALLOCATION_DB=allocation_db`. Keep the shared `MONGODB_URI` unchanged. The allocation override takes precedence; absent overrides retain the shared URI or local default. Shell values take precedence over the root file, so remove a temporary local override before using the file's Atlas setting. An invalid explicit override fails instead of silently switching databases.
+
+Storage defaults disabled. A MongoDB URI alone does not opt in. Never commit credentials. MongoDB database credentials are separate from Platform route authentication and do not enable authoritative validation. Atlas connectivity must be checked separately; configuration and mocked tests alone do not prove a live connection. Disabled storage gives an explicit analytics/history error; the web app does not replace it with invented data.
 
 ## Demonstration
 
@@ -70,6 +72,8 @@ npm.cmd run benchmark
 ```
 
 The persistence command requires local MongoDB at `127.0.0.1:27017`. It uses its own uniquely named test database, starts two separate allocation processes, checks identical history after restart and verifies analytics against six known runs. It stops only its own processes and removes only its isolated database. It skips private root configuration and never uses Atlas. Failure is explicit, not a skipped success.
+
+On 3 December 2026, a separate authenticated Atlas check initialized allocation-owned indexes, saved one explicitly labelled fixture multi-step run, retrieved the identical response through a new MongoDB connection and read stored-run analytics in `allocation_db`. No timetable records were written. The backend suite passed 365 tests; the local restart check also passed with a deliberately invalid inherited allocation URI, confirming that the check overrides it with loopback. Atlas database access does not establish Platform route authentication or authoritative scheduling validation.
 
 The benchmark uses identical inputs for three strategies over all seven fictional fixtures, with three warmups and twenty measured samples per case. It makes no network/database/validation calls and updates the checked-in [raw measurements](benchmarks/fixture-benchmark.json). See [performance interpretation](PERFORMANCE.md); timings are not a production service-level guarantee.
 

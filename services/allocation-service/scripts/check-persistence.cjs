@@ -56,6 +56,7 @@ async function startChild(databaseName, ownedChildren) {
     ...process.env,
     ALLOCATION_PERSISTENCE: 'mongodb',
     ALLOCATION_DB: databaseName,
+    ALLOCATION_MONGODB_URI: LOCAL_URI,
     MONGODB_URI: LOCAL_URI,
     ALLOCATION_PORT: String(port),
     PROJECT_TIMEZONE: 'Asia/Colombo',

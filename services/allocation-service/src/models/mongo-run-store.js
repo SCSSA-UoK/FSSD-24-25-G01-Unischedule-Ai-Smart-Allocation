@@ -73,7 +73,7 @@ async function createRunStoreFromEnv(env = process.env) {
   if (!/^allocation_[a-z0-9_]{1,60}$/.test(databaseName)) {
     throw new Error('ALLOCATION_DB must be an allocation-owned name starting with allocation_.');
   }
-  const uri = env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017';
+  const uri = env.ALLOCATION_MONGODB_URI ?? env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017';
   let client;
   try {
     if (!/^mongodb(?:\+srv)?:\/\//.test(uri)) throw new Error('Invalid MongoDB URI.');

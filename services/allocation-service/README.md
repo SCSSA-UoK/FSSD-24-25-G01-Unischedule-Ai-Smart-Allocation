@@ -122,7 +122,7 @@ Checks accumulate reasons with `code` and `message`: `CAPACITY_EXCEEDED`, `MISSI
 
 ## 6. Stack and folder structure
 
-The service uses CommonJS, Express, dotenv and Zod. Tests use Node's built-in test runner, Supertest and YAML parsing for contract checks. Node.js 22 or later is required. The service does not use a database or live external API client yet.
+The service uses CommonJS, Express, dotenv and Zod. Tests use Node's built-in test runner, Supertest and YAML parsing for contract checks. Node.js 22 or later is required. Optional MongoDB persistence stores allocation history. A Platform validation HTTP adapter is implemented, while live input and validation integration remains outstanding.
 
 ```text
 services/allocation-service/
@@ -339,7 +339,7 @@ npm.cmd run preview:input -- direct-room
 npm.cmd run preview:rooms -- equipment-failure
 ```
 
-Available fixture names are `single-relocation`, `single-swap`, `direct-room`, `equipment-failure` and `no-solution`. Output is explicitly `mode: "fixture"` and `validationStatus: "pending"`. The input preview contains the request, affected session and versioned schedule/room context, without generated candidates or fixture `expected` answers. Unknown fixture names fail rather than falling back to another scenario.
+Available fixture names are `single-relocation`, `single-swap`, `direct-room`, `equipment-failure`, `no-solution`, `two-displacement` and `multiple-options`. Output is explicitly `mode: "fixture"` and `validationStatus: "pending"`. The input preview contains the request, affected session and versioned schedule/room context, without generated candidates or fixture `expected` answers. Unknown fixture names fail rather than falling back to another scenario.
 
 The room-check command produces a room-only report rather than the full input snapshot. In the equipment-failure case, LAB_A reports 40 effective working computers and is rejected for S002's 50-computer requirement; LAB_BACKUP passes. The candidate endpoint then proposes the actual target-only move to LAB_BACKUP, excluding the current room from its destination list.
 
@@ -384,10 +384,14 @@ MongoDB is required only when persistence is enabled. Use an existing local Mong
 
 ```powershell
 $env:ALLOCATION_PERSISTENCE = 'mongodb'
-$env:MONGODB_URI = 'mongodb://127.0.0.1:27017'
+$env:ALLOCATION_MONGODB_URI = 'mongodb://127.0.0.1:27017'
 $env:ALLOCATION_DB = 'allocation_db'
 npm.cmd start
 ```
+
+For Atlas, store `ALLOCATION_PERSISTENCE=mongodb`, the private Atlas connection string as `ALLOCATION_MONGODB_URI`, and `ALLOCATION_DB=allocation_db` in the ignored root `.env`, or supply them in the allocation terminal. Leave the shared `MONGODB_URI` unchanged for teammates' services. Allocation chooses `ALLOCATION_MONGODB_URI` first, then the shared `MONGODB_URI`, then the local default. An explicitly configured invalid or empty override fails startup rather than falling back.
+
+Database credentials authenticate the allocation service to MongoDB; they do not authenticate requests to Platform routes. The separate Platform service-token contract remains an integration dependency. This configuration support does not establish that an Atlas connection has succeeded.
 
 Startup rejects unavailable MongoDB with a value-free error. The driver uses bounded server-selection, connection and socket waits, a small shared pool and acknowledged majority writes. It closes after HTTP requests drain on graceful shutdown, and on a listen failure. Never put credentials in source or fixtures.
 
@@ -399,7 +403,8 @@ Startup rejects unavailable MongoDB with a value-free error. The driver uses bou
 | `PLATFORM_VALIDATION_TOKEN` | Server-only Bearer service token required when a validation origin is configured; actual credentials/auth agreement pending |
 | `PLATFORM_VALIDATION_TIMEOUT_MS=5000` | Validation HTTP deadline, integer 1-10000; includes response-body reading |
 | `ALLOCATION_PERSISTENCE=disabled` | `disabled` or `mongodb`; database access requires explicit opt-in |
-| `MONGODB_URI` | Server-only connection URI used only in MongoDB mode; defaults to `mongodb://127.0.0.1:27017` when absent |
+| `ALLOCATION_MONGODB_URI` | Optional server-only allocation connection URI, including Atlas; takes precedence over the shared URI in MongoDB mode |
+| `MONGODB_URI` | Shared server-only fallback used only when the allocation override is absent; defaults to `mongodb://127.0.0.1:27017` when both are absent |
 | `FACILITIES_PORT=4002` | Existing key; reserved for facilities integration |
 | `PLATFORM_BASE_URL=http://localhost:8081` | Proposed new root key matching current Java configuration; confirm first |
 | `FACILITIES_BASE_URL=http://localhost:4002` | Proposed new root key |
