@@ -55,6 +55,9 @@ class MongoRunStore {
           elapsedMs: 1, mode: 1, candidateCount: 1, validatedCount: 1,
           'response.candidates.validationStatus': 1,
           'response.rankedCandidates.validationStatus': 1,
+          'response.validationSource': 1,
+          'response.rankedCandidates.validationEvidence.source': 1,
+          'response.rankedCandidates.validationEvidence.reportedStatus': 1,
         },
         maxTimeMS: 5000,
       }).sort({ createdAt: -1, _id: -1 }).limit(limit).toArray();

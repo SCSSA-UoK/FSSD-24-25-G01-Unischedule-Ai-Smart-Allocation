@@ -1,6 +1,12 @@
 const { AllocationInputError } = require('../validation/allocation-input');
 const { parseValidationProposal, parseValidationResponse } = require('../validation/platform-validation');
 
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+function invalidResponse() {
+  return new AllocationInputError(502, 'PLATFORM_INVALID_RESPONSE', 'Platform returned unusable validation evidence.');
+}
+
 class PlatformValidationClient {
   #baseUrl;
   #serviceToken;
@@ -29,12 +35,14 @@ class PlatformValidationClient {
   }
 
   get source() { return 'platform'; }
+  get origin() { return this.#baseUrl.origin; }
 
   async validateProposal(rawProposal, { signal } = {}) {
     const proposal = parseValidationProposal(rawProposal);
     const controller = new AbortController();
     const combinedSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
     let timer;
+    let abortListener;
     const timeout = () => new AllocationInputError(504, 'PLATFORM_VALIDATION_TIMEOUT', 'Platform validation timed out.');
     try {
       return await Promise.race([
@@ -46,30 +54,54 @@ class PlatformValidationClient {
             headers: { 'content-type': 'application/json', authorization: `Bearer ${this.#serviceToken}` },
             body: JSON.stringify(proposal),
           });
-          if (response.status === 401 || response.status === 403) {
-            throw new AllocationInputError(503, 'PLATFORM_AUTH_FAILED', 'Platform validation credentials were not accepted.');
-          }
-          if (response.status === 404 || response.status === 501) {
-            throw new AllocationInputError(503, 'PLATFORM_VALIDATION_UNAVAILABLE', 'The Platform validation endpoint is unavailable.');
-          }
-          if (response.status === 409) {
-            throw new AllocationInputError(409, 'STALE_SCENARIO', 'Reload the scenario before requesting validation.');
-          }
-          if (response.status !== 200) {
-            throw new AllocationInputError(503, 'PLATFORM_UNAVAILABLE', 'Platform validation is unavailable.');
-          }
-          if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) {
-            throw new AllocationInputError(502, 'PLATFORM_INVALID_RESPONSE', 'Platform returned unusable validation evidence.');
-          }
-          let body;
-          try { body = await response.json(); } catch {
+          const reader = response.body?.getReader();
+          const cancel = () => { if (reader) void reader.cancel().catch(() => {}); };
+          combinedSignal.addEventListener('abort', cancel, { once: true });
+          try {
             if (combinedSignal.aborted) throw timeout();
-            throw new AllocationInputError(502, 'PLATFORM_INVALID_RESPONSE', 'Platform returned unusable validation evidence.');
+            if (response.status === 401 || response.status === 403) {
+              throw new AllocationInputError(503, 'PLATFORM_AUTH_FAILED', 'Platform validation credentials were not accepted.');
+            }
+            if (response.status === 404 || response.status === 501) {
+              throw new AllocationInputError(503, 'PLATFORM_VALIDATION_UNAVAILABLE', 'The Platform validation endpoint is unavailable.');
+            }
+            if (response.status === 409) {
+              throw new AllocationInputError(409, 'STALE_SCENARIO', 'Reload the scenario before requesting validation.');
+            }
+            if (response.status !== 200) {
+              throw new AllocationInputError(503, 'PLATFORM_UNAVAILABLE', 'Platform validation is unavailable.');
+            }
+            if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) throw invalidResponse();
+            const declaredLength = response.headers.get('content-length');
+            if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_RESPONSE_BYTES)) {
+              throw invalidResponse();
+            }
+            if (!reader) throw invalidResponse();
+            const chunks = [];
+            let bytes = 0;
+            for (;;) {
+              const chunk = await reader.read();
+              if (combinedSignal.aborted) throw timeout();
+              if (chunk.done) break;
+              bytes += chunk.value.byteLength;
+              if (bytes > MAX_RESPONSE_BYTES) throw invalidResponse();
+              chunks.push(chunk.value);
+            }
+            let body;
+            try {
+              const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, bytes));
+              body = JSON.parse(text);
+            } catch { throw invalidResponse(); }
+            return parseValidationResponse(body, proposal);
+          } finally {
+            combinedSignal.removeEventListener('abort', cancel);
+            cancel();
           }
-          if (combinedSignal.aborted) throw timeout();
-          return parseValidationResponse(body, proposal);
         })(),
         new Promise((resolve, reject) => {
+          abortListener = () => reject(timeout());
+          combinedSignal.addEventListener('abort', abortListener, { once: true });
+          if (combinedSignal.aborted) abortListener();
           timer = setTimeout(() => { controller.abort(); reject(timeout()); }, this.#timeoutMs);
         }),
       ]);
@@ -79,6 +111,7 @@ class PlatformValidationClient {
       throw new AllocationInputError(503, 'PLATFORM_UNAVAILABLE', 'Platform validation is unavailable.');
     } finally {
       clearTimeout(timer);
+      if (abortListener) combinedSignal.removeEventListener('abort', abortListener);
     }
   }
 }

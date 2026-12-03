@@ -88,7 +88,7 @@ const groupUnavailability = z.object({
 }).strict().superRefine(checkInterval);
 
 const PlatformSnapshotSchema = z.object({
-  mode: z.literal('fixture'),
+  mode: z.enum(['fixture', 'live']),
   scenarioId: id,
   scenarioRevision: revision,
   timezone: z.literal('Asia/Colombo'),
@@ -129,13 +129,22 @@ const RestrictionListSchema = z.array(RestrictionSchema).max(5000).superRefine((
 });
 
 const FacilitiesSnapshotSchema = z.object({
-  mode: z.literal('fixture'),
+  mode: z.enum(['fixture', 'live']),
   facilitiesVersion: id,
   rooms: z.array(RoomSchema).min(1).max(1000),
   restrictions: z.array(RestrictionSchema).max(5000),
 }).strict().superRefine((value, context) => {
   checkUniqueIds(value.rooms, 'roomId', 'rooms', context);
   checkUniqueIds(value.restrictions, 'restrictionId', 'restrictions', context);
+});
+
+const ScenarioCatalogSchema = z.object({
+  mode: z.enum(['fixture', 'live']),
+  scenarios: z.array(z.object({
+    scenarioId: id, name: label, affectedSessionId: id.optional(),
+  }).strict()).max(100),
+}).strict().superRefine((value, context) => {
+  checkUniqueIds(value.scenarios, 'scenarioId', 'scenarios', context);
 });
 
 function parse(schema, value) {
@@ -157,6 +166,7 @@ module.exports = {
   RoomSchema,
   PlatformSnapshotSchema,
   FacilitiesSnapshotSchema,
+  ScenarioCatalogSchema,
   parseCandidateRequest: (value) => parse(CandidateRequestSchema, value),
   parseId: (value) => parse(id, value),
   parseInterval: (value) => parse(IntervalSchema, value),
@@ -166,4 +176,5 @@ module.exports = {
   parseRestrictions: (value) => parse(RestrictionListSchema, value),
   parsePlatformSnapshot: (value) => parse(PlatformSnapshotSchema, value),
   parseFacilitiesSnapshot: (value) => parse(FacilitiesSnapshotSchema, value),
+  parseScenarioCatalog: (value) => parse(ScenarioCatalogSchema, value),
 };

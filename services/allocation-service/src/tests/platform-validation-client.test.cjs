@@ -315,3 +315,73 @@ test('the environment factory is disabled without an origin and validates enable
     });
   }
 });
+
+test('a declared validation body over one MiB is rejected and its unused stream is cancelled', async () => {
+  let cancelled = 0;
+  const body = new ReadableStream({ cancel() { cancelled++; } });
+  const client = new PlatformValidationClient({
+    baseUrl: 'https://platform.example.test', serviceToken: TOKEN,
+    fetchImpl: async () => new Response(body, {
+      headers: { 'content-type': 'application/json', 'content-length': String(1024 * 1024 + 1) },
+    }),
+  });
+  await assertClientError(client.validateProposal(proposal()), 502, 'PLATFORM_INVALID_RESPONSE');
+  assert.equal(cancelled, 1);
+});
+
+test('validation streaming enforces the byte cap when no content length is declared', async () => {
+  let cancelled = 0;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(600 * 1024));
+      controller.enqueue(new Uint8Array(600 * 1024));
+    },
+    cancel() { cancelled++; },
+  });
+  const client = new PlatformValidationClient({
+    baseUrl: 'https://platform.example.test', serviceToken: TOKEN,
+    fetchImpl: async () => new Response(body, { headers: { 'content-type': 'application/json' } }),
+  });
+  await assertClientError(client.validateProposal(proposal()), 502, 'PLATFORM_INVALID_RESPONSE');
+  assert.equal(cancelled, 1);
+});
+
+test('a stalled validation body is cancelled when its complete-response deadline expires', { timeout: 1000 }, async () => {
+  let cancelled = 0;
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(Buffer.from('{')); },
+    cancel() { cancelled++; },
+  });
+  const client = new PlatformValidationClient({
+    baseUrl: 'https://platform.example.test', serviceToken: TOKEN, timeoutMs: 10,
+    fetchImpl: async () => new Response(body, { headers: { 'content-type': 'application/json' } }),
+  });
+  await assertClientError(client.validateProposal(proposal()), 504, 'PLATFORM_VALIDATION_TIMEOUT');
+  assert.equal(cancelled, 1);
+});
+
+test('a response arriving after a non-cooperative fetch deadline has its late body cancelled', { timeout: 1000 }, async () => {
+  let resolveFetch;
+  let cancelled = 0;
+  const client = new PlatformValidationClient({
+    baseUrl: 'https://platform.example.test', serviceToken: TOKEN, timeoutMs: 10,
+    fetchImpl: () => new Promise((resolve) => { resolveFetch = resolve; }),
+  });
+  await assertClientError(client.validateProposal(proposal()), 504, 'PLATFORM_VALIDATION_TIMEOUT');
+  resolveFetch(new Response(new ReadableStream({ cancel() { cancelled++; } }), {
+    headers: { 'content-type': 'application/json' },
+  }));
+  await new Promise(setImmediate);
+  assert.equal(cancelled, 1);
+});
+
+test('caller cancellation immediately bounds a non-cooperative injected fetch', { timeout: 500 }, async () => {
+  const controller = new AbortController();
+  const client = new PlatformValidationClient({
+    baseUrl: 'https://platform.example.test', serviceToken: TOKEN, timeoutMs: 1000,
+    fetchImpl: () => new Promise(() => {}),
+  });
+  const pending = client.validateProposal(proposal(), { signal: controller.signal });
+  controller.abort();
+  await assertClientError(pending, 504, 'PLATFORM_VALIDATION_TIMEOUT');
+});

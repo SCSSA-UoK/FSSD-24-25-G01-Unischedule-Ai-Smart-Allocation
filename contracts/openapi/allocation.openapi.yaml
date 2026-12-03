@@ -1,33 +1,19 @@
 openapi: 3.1.0
 info:
   title: Allocation service contract
-  version: 0.9.0
+  version: 0.10.0
   description: >-
-    Fixture allocation module with direct, single-displacement and bounded
-    two-displacement search, explained scoring, historical run analytics,
-    comparison previews and optional MongoDB history. The proposed live Platform
-    validation and authentication contracts remain unavailable; all generated
-    proposals stay pending. Draft for team review. Health, direct candidates,
-    single-displacement room swaps and explained fixed scoring are implemented
-    with fictional snapshots. A guarded validation adapter is implemented, but
-    the proposed Platform peer endpoint and live input contract are absent.
-    Default validation is unavailable; explicit fixture tests cannot create
-    authoritative valid results. Authentication on Allocation and live
-    integration remain unimplemented. Optional MongoDB persistence stores
-    allocation-owned final run records and embedded responses; it is disabled by
-    default. Existing POST bodies are unchanged. POST responses report
-    X-Allocation-Persistence; enabled storage supplies X-Allocation-Run-Id for
-    accepted parsed requests, including operation errors, and a Location on
-    success. Rejected input is not stored. Success follows acknowledged storage;
-    failures are explicit, with no automatic memory fallback. One final document
-    is inserted atomically: no running record or crash recovery is claimed, and
-    a crash before insertion may leave no record. ALLOCATION_PERSISTENCE=mongodb
-    opts in; MONGODB_URI is server-only and ALLOCATION_DB defaults to
-    allocation_db, restricted to names beginning allocation_. Generation and
-    scoring stay pending. A read-only fixture catalog and dated session
-    summaries support the explorer; these GET requests neither persist runs nor
-    establish live availability. Allocation never writes bookings or another
-    service's database.
+    Allocation search, scoring, copied previews, optional MongoDB history and
+    measured analytics. Fixture inputs remain the default. Explicit live
+    configuration enables authenticated, bounded HTTP snapshot adapters and
+    freshness-checked Platform assessment against the documented upstream
+    contract. The current teammate branches do not implement that contract;
+    loopback contract tests do not establish deployed peer integration.
+    Generation and scoring always remain pending. Fixture-reported valid
+    evidence never grants authoritative validity. Allocation routes do not
+    currently authenticate callers. Storage is allocation-owned and disabled
+    unless opted in; credentials stay server-side. Allocation never writes
+    bookings or another service database.
 servers:
   - url: http://localhost:4001
 paths:
@@ -54,15 +40,11 @@ paths:
       operationId: generateAllocationCandidates
       x-implementation-status: implemented
       description: >-
-        Fixture-only direct room search at the affected session's original time.
-        Known default scenarios are scenario-direct-001,
-        scenario-relocation-001, scenario-equipment-001,
-        scenario-no-solution-001 and scenario-swap-001; unknown scenarios return
-        404 without falling back to another fixture. Each pending proposal moves
-        only the target to a different eligible room. No existing session is
-        displaced. Room checks do not establish lecturer/group availability or
-        whole-plan validity. Only actual Platform validation could mark a
-        proposal valid; this endpoint always returns pending. Requires JSON.
+        Direct room search at the original session time using configured fixture
+        or authenticated live snapshots. Every generated proposal remains
+        pending; local room checks cannot establish authoritative scheduling
+        validity. Unknown source scenarios fail explicitly without fixture
+        fallback.
       requestBody:
         required: true
         content:
@@ -98,24 +80,16 @@ paths:
         '503': { $ref: '#/components/responses/ErrorResponse' }
         '504': { $ref: '#/components/responses/ErrorResponse' }
         '500': { $ref: '#/components/responses/ErrorResponse' }
+        "502":
+          $ref: "#/components/responses/ErrorResponse"
   /allocation/room-swaps:
     post:
       operationId: generateRoomSwapCandidates
       x-implementation-status: implemented
       description: >-
-        Fixture-only single displacement. The target destination must meet the
-        target's physical requirements and have exactly one other occupant over
-        its interval. Two blockers are rejected even when they occupy separate
-        portions of that interval. The blocker must fit its alternate room over
-        its own full original interval. Both original assignments are removed
-        and replaced in a copy before checking the final moved sessions against
-        all remaining bookings and restrictions. Exchanging their original rooms
-        is a swap; other eligible destinations produce a relocation. No time
-        changes, multi-step search, scoring, booking writes or authoritative
-        validation occur. Requires JSON and the same fixture catalog as direct
-        search. With valid inputs, allowedMoveCount 0 returns a complete empty
-        200 result with a reason; positive values still displace only one
-        session.
+        Single-displacement room recovery with complete copied final-assignment
+        checks against configured fixture or live snapshots. Times remain
+        unchanged and all generated candidates remain pending.
       requestBody:
         required: true
         content:
@@ -151,25 +125,16 @@ paths:
         '503': { $ref: '#/components/responses/ErrorResponse' }
         '504': { $ref: '#/components/responses/ErrorResponse' }
         '500': { $ref: '#/components/responses/ErrorResponse' }
+        "502":
+          $ref: "#/components/responses/ErrorResponse"
   /allocation/score:
     post:
       operationId: scoreAllocationCandidates
       x-implementation-status: implemented
       description: >-
-        Fixture-only scoring of up to 50 submitted direct or single-displacement
-        plans against one scenario revision and facilities version. Requires
-        JSON. Scoring accepts explicit plans, not candidateIds for cross-run
-        lookup. Candidate IDs may recur in separately stored runs. Sources,
-        unchanged original times, target membership, original blockers, content
-        IDs and copied final room assignments are rechecked before scoring. A
-        content hash is not an authentication signature. Invalid plans reject
-        the whole batch with 422 INVALID_CANDIDATE; no partial ranking is
-        returned. Version mismatches reject even an empty batch, including 409
-        STALE_FACILITIES. Strict input validation rejects caller-supplied
-        status, kind, counts, reasons or costs. Lower cost wins, then candidate
-        ID in stable code-point order. Ranking is limited to submitted plans and
-        never establishes validity, approval or a global optimum. Generation
-        endpoints retain their unscored responses.
+        Recheck and rank submitted complete moves against the configured
+        snapshot mode and current versions. Scoring always remains pending and
+        cannot grant authoritative validation.
       requestBody:
         required: true
         content:
@@ -212,32 +177,21 @@ paths:
         '503': { $ref: '#/components/responses/ErrorResponse' }
         '504': { $ref: '#/components/responses/ErrorResponse' }
         '500': { $ref: '#/components/responses/ErrorResponse' }
+        "502":
+          $ref: "#/components/responses/ErrorResponse"
   /allocation/validate:
     post:
       operationId: validateAllocationCandidates
       x-implementation-status: implemented
       x-peer-contract-status: proposed
       description: >-
-        Guarded whole-plan validation adapter accepting the scoring request
-        shape with at most 10 plans. Requires JSON and a configured validator.
-        The default returns 503 PLATFORM_VALIDATION_UNAVAILABLE. Current inputs
-        are fixture-only; a configured real HTTP validator returns 503
-        LIVE_INPUTS_REQUIRED without sending fictional scenario IDs. Only an
-        explicit injected fixture/mock validator can produce a success response
-        for adapter tests. Its reported valid maps to pending; invalid and stale
-        are retained as assessments, not recommendations. validatedCandidates is
-        always empty. Evidence must match the whole proposal; identity/move
-        mismatches or inconsistent results return 502 PLATFORM_INVALID_RESPONSE.
-        Evidence older than 60 seconds, over 5 seconds in the future, or with
-        mismatched versions is stale. Source versions are reread after the
-        batch; changes reject with 409 rather than returning partial results.
-        Batch deadline exhaustion returns 504. Costs retain their order and
-        never establish validity or approval. No booking writes or Allocation
-        route authentication are implemented. Proposed peer POST
-        /api/scenarios/{scenarioId}/validate and bearer-token authentication
-        await Member 1 agreement; no live compatibility is claimed.
-        PLATFORM_VALIDATION_BASE_URL, PLATFORM_VALIDATION_TOKEN and timeout
-        configuration are server-side settings, never request fields.
+        Assess locally rechecked complete plans. Default peer absence is an
+        explicit 503. Fixture validators can never establish validity. Real
+        Platform assessment requires live clients for both input sources,
+        matching Platform origin, strict bound evidence, final source rereads
+        and a fresh timestamp. Only fresh valid assessments enter
+        validatedCandidates. The peer contract remains proposed and is not
+        implemented by the current teammate branches.
       requestBody:
         required: true
         content:
@@ -260,9 +214,9 @@ paths:
       responses:
         '200':
           description: >-
-            Explicit fixture-validator assessments only, retaining score order.
-            No candidate is authoritative valid; none enters
-            validatedCandidates.
+            Fixture assessments cannot establish validity. Live assessments
+            include bound Platform evidence and only fresh valid
+            recommendations; neither response authorizes timetable application.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
             X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
@@ -270,7 +224,10 @@ paths:
             Location: { $ref: '#/components/headers/ResultLocation' }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ValidateResponse' }
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ValidateResponse"
+                  - $ref: "#/components/schemas/LiveValidateResponse"
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
         '409': { $ref: '#/components/responses/ErrorResponse' }
@@ -286,13 +243,15 @@ paths:
       operationId: listAllocationScenarios
       x-implementation-status: implemented
       description: >-
-        Read the five known fictional scenario descriptors in stable order, with
-        scenario-direct-001 first. Each descriptor names the default affected
-        session, not a generated recommendation. No run is persisted and no live
-        timetable, authentication or authoritative availability is claimed.
+        Read scenario descriptors from the configured input source. Fixture mode
+        exposes seven fictional cases in stable order; live mode reads the
+        authenticated Platform catalog. Empty live catalogs are valid. Reads
+        neither persist runs nor validate bookings. A live failure never falls
+        back to fictional cases.
       responses:
         '200':
-          description: Explicit fixture catalog, without hand-written expected results.
+          description: Source-labelled scenario catalog, without hand-written expected
+            results.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
             Cache-Control: { $ref: '#/components/headers/NoStore' }
@@ -304,17 +263,18 @@ paths:
         '503': { $ref: '#/components/responses/ErrorResponse' }
         '504': { $ref: '#/components/responses/ErrorResponse' }
         '500': { $ref: '#/components/responses/ErrorResponse' }
+        "502":
+          $ref: "#/components/responses/ErrorResponse"
   /allocation/scenarios/{scenarioId}:
     get:
       operationId: getAllocationScenario
       x-implementation-status: implemented
       description: >-
-        Read parsed fictional session requirements and dated intervals for one
-        known scenario. Scenario/facilities revisions identify the input
-        context, not proof of scheduling validity. Invalid room references fail
-        explicitly. The response omits fixture expected answers, saved request
-        examples, room inventories and generated candidates. No persistence or
-        timetable writes.
+        Read canonical dated session requirements and current scenario/facility
+        versions from the configured source. Live reads require both
+        authenticated peers and matching input modes; source failures are
+        explicit. No expected fixture answers or generated candidates are
+        returned.
       parameters:
         - name: scenarioId
           in: path
@@ -323,7 +283,8 @@ paths:
           example: scenario-direct-001
       responses:
         '200':
-          description: Versioned fixture summary with canonical sessions only.
+          description: Versioned dated session summary with the confirmed configured input
+            mode.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
             Cache-Control: { $ref: '#/components/headers/NoStore' }
@@ -336,6 +297,8 @@ paths:
         '503': { $ref: '#/components/responses/ErrorResponse' }
         '504': { $ref: '#/components/responses/ErrorResponse' }
         '500': { $ref: '#/components/responses/ErrorResponse' }
+        "502":
+          $ref: "#/components/responses/ErrorResponse"
   /allocation/results/{runId}:
     get:
       operationId: getAllocationRun
@@ -376,16 +339,10 @@ paths:
     post:
       operationId: generateBoundedAllocationCandidates
       x-implementation-status: implemented
-      description: Breadth-first search over copied final assignments at original
-        session times. At most min(allowedMoveCount,2) other distinct lectures
-        move; the default maximum is 500 unique queued states. Repeated
-        assignment states are deduplicated and no session is relocated twice
-        within a state. Valid rotations and non-overlapping reuse of a
-        destination are allowed. Every moved session is checked for its own full
-        interval. Time, state and candidate limits report truncation. A complete
-        search is only complete inside its fixed depth, never proof of a global
-        optimum. The existing direct and single-displacement endpoints retain
-        their scopes. No booking write or authoritative validation occurs.
+      description: Bounded breadth-first recovery moving at most two other sessions at
+        their unchanged times. Uses configured fixture or live snapshots,
+        deterministic ordering and state/candidate/time budgets. All generated
+        candidates remain pending.
       requestBody:
         required: true
         content:
@@ -428,6 +385,8 @@ paths:
         "503":
           $ref: "#/components/responses/ErrorResponse"
         "504":
+          $ref: "#/components/responses/ErrorResponse"
+        "502":
           $ref: "#/components/responses/ErrorResponse"
   /allocation/analytics:
     get:
@@ -542,15 +501,21 @@ components:
       additionalProperties: false
       required: [ mode, scenarios ]
       properties:
-        mode: { type: string, const: fixture }
+        mode:
+          type: string
+          enum:
+            - fixture
+            - live
         scenarios:
           type: array
-          minItems: 1
-          maxItems: 50
+          minItems: 0
+          maxItems: 100
           items:
             type: object
             additionalProperties: false
-            required: [ scenarioId, name, affectedSessionId ]
+            required:
+              - scenarioId
+              - name
             properties:
               scenarioId: { $ref: '#/components/schemas/Id' }
               name: { type: string, minLength: 1, maxLength: 200 }
@@ -600,7 +565,11 @@ components:
           sessions
         ]
       properties:
-        mode: { type: string, const: fixture }
+        mode:
+          type: string
+          enum:
+            - fixture
+            - live
         scenarioId: { $ref: '#/components/schemas/Id' }
         scenarioRevision: { type: integer, minimum: 0, maximum: 9007199254740991 }
         facilitiesVersion: { $ref: '#/components/schemas/Id' }
@@ -849,7 +818,11 @@ components:
           $ref: '#/components/schemas/Id'
           description: Unique per response; retrievable only when persistence is enabled
             and acknowledged.
-        mode: { type: string, const: fixture }
+        mode:
+          type: string
+          enum:
+            - fixture
+            - live
         scope: { type: string, const: direct-only }
         validationStatus: { type: string, const: pending }
         scenarioId: { $ref: '#/components/schemas/Id' }
@@ -894,7 +867,11 @@ components:
           $ref: '#/components/schemas/Id'
           description: Unique per response; retrievable only when persistence is enabled
             and acknowledged.
-        mode: { type: string, const: fixture }
+        mode:
+          type: string
+          enum:
+            - fixture
+            - live
         scope: { type: string, const: single-displacement }
         validationStatus: { type: string, const: pending }
         scenarioId: { $ref: '#/components/schemas/Id' }
@@ -1026,7 +1003,11 @@ components:
         ]
       properties:
         runId: { $ref: '#/components/schemas/Id' }
-        mode: { type: string, const: fixture }
+        mode:
+          type: string
+          enum:
+            - fixture
+            - live
         scope: { type: string, const: submitted-candidates }
         validationStatus: { type: string, const: pending }
         scenarioId: { $ref: '#/components/schemas/Id' }
@@ -1263,8 +1244,11 @@ components:
             - { type: 'null' }
         mode:
           anyOf:
-            - { type: string, const: fixture }
-            - { type: 'null' }
+            - type: string
+              enum:
+                - fixture
+                - live
+            - type: "null"
         scoringVersion:
           anyOf:
             - { $ref: '#/components/schemas/Id' }
@@ -1278,14 +1262,19 @@ components:
             - { $ref: '#/components/schemas/CandidateRequest' }
             - { $ref: '#/components/schemas/ScoreRequest' }
         candidateCount: { type: integer, minimum: 0, maximum: 50 }
-        validatedCount: { type: integer, const: 0 }
+        validatedCount:
+          type: integer
+          minimum: 0
+          maximum: 10
         response:
           oneOf:
-            - { $ref: '#/components/schemas/CandidateResponse' }
-            - { $ref: '#/components/schemas/SwapResponse' }
-            - { $ref: '#/components/schemas/ScoreResponse' }
-            - { $ref: '#/components/schemas/ValidateResponse' }
-            - { type: 'null' }
+            - $ref: "#/components/schemas/CandidateResponse"
+            - $ref: "#/components/schemas/SwapResponse"
+            - $ref: "#/components/schemas/MultiStepResponse"
+            - $ref: "#/components/schemas/ScoreResponse"
+            - $ref: "#/components/schemas/ValidateResponse"
+            - $ref: "#/components/schemas/LiveValidateResponse"
+            - type: "null"
         error:
           anyOf:
             - { $ref: '#/components/schemas/RunError' }
@@ -1360,7 +1349,9 @@ components:
           $ref: "#/components/schemas/RunId"
         mode:
           type: string
-          const: fixture
+          enum:
+            - fixture
+            - live
         scope:
           type: string
           const: bounded-multi-step
@@ -1462,6 +1453,7 @@ components:
             - truncated
             - errors
             - fixtureRuns
+            - liveRuns
             - unknownModeRuns
             - candidateOccurrences
             - validatedCandidateOccurrences
@@ -1488,6 +1480,9 @@ components:
               type: integer
               minimum: 0
             validatedCandidateOccurrences:
+              type: integer
+              minimum: 0
+            liveRuns:
               type: integer
               minimum: 0
         operations:
@@ -1601,3 +1596,169 @@ components:
           type: array
           items:
             type: string
+    LiveValidationEvidence:
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - reportedStatus
+        - validationReference
+        - validatedAt
+        - scenarioRevision
+        - facilitiesVersion
+        - conflicts
+      properties:
+        source:
+          type: string
+          const: platform
+        reportedStatus:
+          type: string
+          enum:
+            - valid
+            - invalid
+            - stale
+        validationReference:
+          $ref: "#/components/schemas/Id"
+        validatedAt:
+          $ref: "#/components/schemas/OffsetDateTime"
+        scenarioRevision:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        facilitiesVersion:
+          $ref: "#/components/schemas/Id"
+        conflicts:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ValidationConflict"
+    LiveAssessedCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - candidateId
+        - rank
+        - kind
+        - validationStatus
+        - moves
+        - cost
+        - costBreakdown
+        - reasons
+        - validationEvidence
+      properties:
+        candidateId:
+          $ref: "#/components/schemas/Id"
+        rank:
+          type: integer
+          minimum: 1
+          maximum: 10
+        kind:
+          type: string
+          enum:
+            - direct
+            - relocation
+            - swap
+            - chain
+        validationStatus:
+          type: string
+          enum:
+            - valid
+            - invalid
+            - stale
+        moves:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/Move"
+        cost:
+          type: number
+          minimum: 0
+        costBreakdown:
+          $ref: "#/components/schemas/CostBreakdown"
+        reasons:
+          type: array
+          items:
+            type: string
+        validationEvidence:
+          $ref: "#/components/schemas/LiveValidationEvidence"
+    LiveValidateResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - runId
+        - mode
+        - scope
+        - validationStatus
+        - scenarioId
+        - scenarioRevision
+        - facilitiesVersion
+        - scoringPolicy
+        - rankedCandidates
+        - reasons
+        - validationSource
+        - validatedCandidates
+      properties:
+        runId:
+          $ref: "#/components/schemas/Id"
+        mode:
+          type: string
+          const: live
+        scope:
+          type: string
+          const: platform-validation
+        validationStatus:
+          type: string
+          enum:
+            - pending
+            - valid
+            - invalid
+            - stale
+        scenarioId:
+          $ref: "#/components/schemas/Id"
+        scenarioRevision:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        facilitiesVersion:
+          $ref: "#/components/schemas/Id"
+        scoringPolicy:
+          $ref: "#/components/schemas/ScoringPolicy"
+        rankedCandidates:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/LiveAssessedCandidate"
+        reasons:
+          type: array
+          items:
+            type: string
+        validationSource:
+          type: string
+          const: platform
+        validatedCandidates:
+          type: array
+          maxItems: 10
+          items:
+            allOf:
+              - $ref: "#/components/schemas/LiveAssessedCandidate"
+              - properties:
+                  validationStatus:
+                    const: valid
+      description: Available only with both authenticated live input adapters and the
+        matching Platform origin. Evidence is bound to the submitted candidate
+        and exact moves. Freshness is reread after the batch; only fresh valid
+        candidates appear in validatedCandidates. Aggregate status is the shared
+        status when all nonempty assessments agree, otherwise pending. This does
+        not authorize or apply timetable changes.
+x-upstream-contract:
+  status: proposed-not-deployed
+  documentation: ../../services/allocation-service/LIVE-INTEGRATION.md
+  authentication: server-side Bearer service tokens
+  platform:
+    - GET /api/scenarios
+    - GET /api/scenarios/{scenarioId}/sessions
+    - POST /api/scenarios/{scenarioId}/validate
+  facilities:
+    - GET /facilities/rooms
+    - GET /facilities/restrictions

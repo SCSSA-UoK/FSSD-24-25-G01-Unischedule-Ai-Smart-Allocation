@@ -85,7 +85,7 @@ function contractRunStore() {
 
 test('draft OpenAPI identifies the implemented routes without claiming a live Platform peer', () => {
   assert.equal(contract.openapi, '3.1.0');
-  assert.equal(contract.info.version, '0.9.0');
+  assert.equal(contract.info.version, '0.10.0');
   assert.equal(contract.servers[0].url, 'http://localhost:4001');
   assert.deepEqual(Object.keys(contract.paths).sort(), [
     '/allocation/analytics', '/allocation/candidates', '/allocation/multi-step', '/allocation/results/{runId}', '/allocation/room-swaps',
@@ -205,7 +205,9 @@ test('actual candidate responses follow documented fixture-only fields and direc
     assert.match(result.runId, idPattern);
     assert.ok(!runIds.has(result.runId), 'Each response must identify a separate run');
     runIds.add(result.runId);
-    for (const field of ['mode', 'scope', 'validationStatus']) {
+    assert.equal(result.mode, 'fixture');
+    assert.deepEqual(responseSchema.properties.mode.enum, ['fixture', 'live']);
+    for (const field of ['scope', 'validationStatus']) {
       assert.equal(result[field], responseSchema.properties[field].const);
     }
     assert.equal(result.scenarioId, fixture.scenarioId);
@@ -283,7 +285,9 @@ test('actual relocation and literal swap responses follow the complete two-move 
     checkObjectFields(result, responseSchema);
     assert.match(result.runId, idPattern);
     assert.equal(typeof response.headers['x-request-id'], 'string');
-    for (const field of ['mode', 'scope', 'validationStatus']) {
+    assert.equal(result.mode, 'fixture');
+    assert.deepEqual(responseSchema.properties.mode.enum, ['fixture', 'live']);
+    for (const field of ['scope', 'validationStatus']) {
       assert.equal(result[field], responseSchema.properties[field].const);
     }
     assert.equal(result.scenarioId, fixture.scenarioId);
@@ -400,7 +404,9 @@ test('actual scores match the documented fixed policy, counts, contributions and
     const result = response.body;
     checkObjectFields(result, responseSchema);
     assert.equal(typeof response.headers['x-request-id'], 'string');
-    for (const field of ['mode', 'scope', 'validationStatus']) {
+    assert.equal(result.mode, 'fixture');
+    assert.deepEqual(responseSchema.properties.mode.enum, ['fixture', 'live']);
+    for (const field of ['scope', 'validationStatus']) {
       assert.equal(result[field], responseSchema.properties[field].const);
     }
     assert.equal(result.scenarioId, fixture.scenarioId);
@@ -503,7 +509,11 @@ test('validation has the documented stricter batch bound and is unavailable by d
 test('explicit fixture validation matches evidence fields but cannot produce an authoritative valid candidate', async () => {
   const operation = contract.paths['/allocation/validate'].post;
   const example = operation.requestBody.content['application/json'].example;
-  const responseSchema = resolveReference(operation.responses['200'].content['application/json'].schema.$ref);
+  const variants = operation.responses['200'].content['application/json'].schema.oneOf;
+  assert.deepEqual(variants.map((variant) => variant.$ref), [
+    '#/components/schemas/ValidateResponse', '#/components/schemas/LiveValidateResponse',
+  ]);
+  const responseSchema = resolveReference(variants[0].$ref);
   const assessedSchema = resolveReference(responseSchema.properties.rankedCandidates.items.$ref);
   const evidenceSchema = resolveReference(assessedSchema.properties.validationEvidence.$ref);
   const proposals = [];
@@ -691,7 +701,8 @@ test('the documented scenario catalog is fixture-only, stable and read-only', as
   });
   const response = await httpRequest(app).get('/allocation/scenarios').expect(200);
   checkObjectFields(response.body, schema);
-  assert.equal(response.body.mode, schema.properties.mode.const);
+  assert.equal(response.body.mode, 'fixture');
+  assert.deepEqual(schema.properties.mode.enum, ['fixture', 'live']);
   assert.equal(response.headers['cache-control'], 'no-store');
   assert.equal(typeof response.headers['x-request-id'], 'string');
   assert.equal(response.body.scenarios.length, FIXTURE_NAMES.length);
@@ -746,6 +757,9 @@ test('scenario summaries expose canonical dated sessions without requests, expec
 });
 
 test('bounded search documents all three chain moves and the server-calculated cost', async () => {
+  assert.ok(contract.components.schemas.RunRecord.properties.response.oneOf.some(
+    (variant) => variant.$ref === '#/components/schemas/MultiStepResponse',
+  ), 'Stored bounded-search responses must be included in the historical response contract.');
   const operation = contract.paths['/allocation/multi-step'].post;
   const request = operation.requestBody.content['application/json'].example;
   assert.doesNotThrow(() => parseCandidateRequest(request));

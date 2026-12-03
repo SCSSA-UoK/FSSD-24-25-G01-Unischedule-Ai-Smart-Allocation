@@ -2,14 +2,25 @@ const { createApp } = require('./app');
 const { loadConfig } = require('./config/env');
 const { createValidationClientFromEnv } = require('./clients/platform-validation-client');
 const { createRunStoreFromEnv } = require('./models/mongo-run-store');
+const { createInputClientsFromEnv, isLiveInputClients } = require('./clients/live-input-clients');
 
 async function startServer({ env = process.env, envFile } = {}) {
   const config = loadConfig({ env, envFile });
+  const clients = createInputClientsFromEnv(env);
   const validationClient = createValidationClientFromEnv(env);
+  if (isLiveInputClients(clients) && validationClient && validationClient.origin !== clients.platformClient.origin) {
+    throw new Error('Platform input and validation origins must match.');
+  }
   const runStore = await createRunStoreFromEnv(env);
-  const server = createApp({ validationClient, runStore }).listen(config.port);
+  // The input factory has already validated this live transport deadline.
+  const dependencyOptions = isLiveInputClients(clients)
+    ? { dependencyTimeoutMs: Number(env.ALLOCATION_DEPENDENCY_TIMEOUT_MS ?? '5000') } : undefined;
+  const server = createApp({
+    clients, validationClient, runStore,
+    searchOptions: dependencyOptions, validationOptions: dependencyOptions,
+  }).listen(config.port);
   server.once('listening', () => {
-    console.log(`Allocation service listening on port ${config.port}. Fixture data mode.`);
+    console.log(`Allocation service listening on port ${config.port}. ${isLiveInputClients(clients) ? 'Live' : 'Fixture'} data mode.`);
   });
 
   server.on('error', async (error) => {

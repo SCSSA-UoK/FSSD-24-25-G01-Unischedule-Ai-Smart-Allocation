@@ -7,7 +7,9 @@ function createScenarioRouter({ clients, searchOptions } = {}) {
   const router = express.Router();
   router.get('/allocation/scenarios', async (request, response) => {
     response.set('Cache-Control', 'no-store');
-    response.json(await getScenarioCatalog());
+    response.json(await getScenarioCatalog(clients, {
+      dependencyTimeoutMs: searchOptions?.dependencyTimeoutMs,
+    }));
   });
   router.get('/allocation/scenarios/:scenarioId', async (request, response) => {
     response.set('Cache-Control', 'no-store');

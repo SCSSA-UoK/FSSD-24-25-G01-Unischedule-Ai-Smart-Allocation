@@ -13,7 +13,11 @@ function loadFixture(name) {
     throw new AllocationInputError(404, 'FIXTURE_NOT_FOUND', 'Unknown allocation fixture.');
   }
   const filename = path.resolve(__dirname, '../../fixtures', `${name}.json`);
-  return JSON.parse(fs.readFileSync(filename, 'utf8'));
+  const fixture = JSON.parse(fs.readFileSync(filename, 'utf8'));
+  if (fixture.mode !== 'fixture') {
+    throw new AllocationInputError(422, 'INVALID_INPUT', 'Fixture files must remain explicitly fictional fixture data.');
+  }
+  return fixture;
 }
 
 function createFixtureClients({ fixtureName = 'single-relocation', fixture } = {}) {
@@ -22,6 +26,9 @@ function createFixtureClients({ fixtureName = 'single-relocation', fixture } = {
     throw new AllocationInputError(422, 'INVALID_INPUT', 'Unsupported allocation fixture format.', [
       { field: 'fixtureVersion', message: 'Use a fixture object with fixtureVersion 1.' },
     ]);
+  }
+  if (source.mode !== 'fixture') {
+    throw new AllocationInputError(422, 'INVALID_INPUT', 'Fixture clients cannot provide live input provenance.');
   }
   // Project only input data. Hand-written expectations are never client results.
   const platform = parsePlatformSnapshot({

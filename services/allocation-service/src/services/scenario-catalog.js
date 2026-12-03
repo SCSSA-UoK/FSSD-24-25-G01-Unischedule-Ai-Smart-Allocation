@@ -1,8 +1,9 @@
 const {
   AllocationInputError, parseId, parseCandidateRequest,
-  parsePlatformSnapshot, parseFacilitiesSnapshot,
+  parsePlatformSnapshot, parseFacilitiesSnapshot, parseScenarioCatalog,
 } = require('../validation/allocation-input');
 const { FIXTURE_NAMES, loadFixture, createFixtureClients } = require('../clients/fixture-clients');
+const { isLiveInputClients } = require('../clients/live-input-clients');
 
 const SCENARIO_NAMES = {
   'direct-room': 'Direct room',
@@ -49,6 +50,9 @@ async function getScenarioDetails(rawScenarioId, { platformClient, facilitiesCli
     ]);
     const platform = parsePlatformSnapshot(platformData);
     const facilities = parseFacilitiesSnapshot(facilitiesData);
+    if (platform.mode !== facilities.mode) {
+      throw new AllocationInputError(422, 'INVALID_SNAPSHOT', 'Scenario and facilities snapshots must use the same input source mode.');
+    }
     if (platform.scenarioId !== scenarioId) {
       throw new AllocationInputError(404, 'SCENARIO_NOT_FOUND', 'The snapshot belongs to another scenario.');
     }
@@ -60,7 +64,7 @@ async function getScenarioDetails(rawScenarioId, { platformClient, facilitiesCli
       throw new AllocationInputError(422, 'INVALID_SNAPSHOT', 'A restriction references an unknown room.');
     }
     return {
-      mode: 'fixture', scenarioId: platform.scenarioId,
+      mode: platform.mode, scenarioId: platform.scenarioId,
       scenarioRevision: platform.scenarioRevision, facilitiesVersion: facilities.facilitiesVersion,
       timezone: platform.timezone, sessions: platform.sessions,
     };
@@ -69,7 +73,7 @@ async function getScenarioDetails(rawScenarioId, { platformClient, facilitiesCli
   }
 }
 
-async function getScenarioCatalog() {
+async function getFixtureScenarioCatalog() {
   try {
     const scenarios = [];
     for (const name of [...FIXTURE_NAMES].sort()) {
@@ -90,6 +94,35 @@ async function getScenarioCatalog() {
   } catch (error) {
     if (error instanceof AllocationInputError) throw error;
     throw unavailable();
+  }
+}
+
+async function getScenarioCatalog(clients, { dependencyTimeoutMs = 5000 } = {}) {
+  const platformClient = clients?.platformClient;
+  if (typeof platformClient?.getScenarioCatalog !== 'function') {
+    if (isLiveInputClients(clients)) throw unavailable();
+    return getFixtureScenarioCatalog();
+  }
+  if (!Number.isInteger(dependencyTimeoutMs) || dependencyTimeoutMs < 1) {
+    throw new RangeError('dependencyTimeoutMs must be a positive integer.');
+  }
+  let timer;
+  try {
+    const raw = await Promise.race([
+      readDependency(() => platformClient.getScenarioCatalog()),
+      new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new AllocationInputError(
+          504, 'DEPENDENCY_TIMEOUT', 'Scenario data did not arrive within the time limit.',
+        )), dependencyTimeoutMs);
+      }),
+    ]);
+    const catalog = parseScenarioCatalog(raw);
+    if (isLiveInputClients(clients) && catalog.mode !== 'live') {
+      throw new AllocationInputError(422, 'INVALID_SNAPSHOT', 'Live scenario adapters must provide live input provenance.');
+    }
+    return catalog;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

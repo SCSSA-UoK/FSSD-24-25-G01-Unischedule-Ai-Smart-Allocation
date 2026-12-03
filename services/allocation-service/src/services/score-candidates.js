@@ -24,7 +24,7 @@ async function scoreCandidates(rawRequest, clients, { dependencyTimeoutMs = 5000
     rankedCandidates: rankCandidates(input, request.candidates),
     reasons: [
       'Only the submitted candidates were compared; lower cost does not prove a global optimum.',
-      'All candidates remain fixture proposals pending authoritative Platform whole-plan validation.',
+      'All candidates remain proposals pending authoritative Platform whole-plan validation.',
     ],
   };
 }

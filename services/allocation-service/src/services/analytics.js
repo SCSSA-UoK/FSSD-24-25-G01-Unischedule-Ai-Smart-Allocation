@@ -28,14 +28,32 @@ function parseAnalyticsWindow(rawQuery, now = () => new Date()) {
 const count = (value) => Number.isSafeInteger(value) && value >= 0;
 const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+function platformAssessmentRun(item) {
+  return item.mode === 'live' && item.operation === 'validate'
+    && item.response?.validationSource === 'platform';
+}
+
+function authoritativeAssessment(item, candidate) {
+  return platformAssessmentRun(item) && candidate?.validationStatus === 'valid'
+    && candidate.validationEvidence?.source === 'platform'
+    && candidate.validationEvidence.reportedStatus === 'valid';
+}
+
+function authoritativeCount(item) {
+  const candidates = item.response?.rankedCandidates;
+  return Array.isArray(candidates) ? candidates.filter((candidate) => authoritativeAssessment(item, candidate)).length : 0;
+}
+
 function validSummary(value, window) {
   return record(value) && value.schemaVersion === 1 && value.historical === true
     && OPERATIONS.includes(value.operation) && ['completed', 'truncated', 'error'].includes(value.status)
-    && (value.mode === 'fixture' || value.mode === null)
+    && (value.mode === 'fixture' || value.mode === 'live' || value.mode === null)
     && count(value.candidateCount) && value.candidateCount <= 50
     && count(value.validatedCount) && value.validatedCount <= value.candidateCount
-    // Current fixture and failed-input records cannot contain authoritative validations.
-    && value.validatedCount === 0
+    && (!platformAssessmentRun(value) || (Array.isArray(value.response.rankedCandidates)
+      && value.response.rankedCandidates.length === value.candidateCount))
+    // Only recorded Platform assessments of live inputs can contribute valid counts.
+    && value.validatedCount === authoritativeCount(value)
     && (value.status !== 'error' || value.candidateCount === 0)
     && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
     && Date.parse(value.createdAt) >= Date.parse(window.from)
@@ -51,7 +69,7 @@ function summarizeRuns(records, window) {
     source: 'allocation-run-history', historical: true, window, maxRuns: MAX_RUNS,
     truncated: records.length > MAX_RUNS,
     totals: {
-      runs: 0, completed: 0, truncated: 0, errors: 0, fixtureRuns: 0, unknownModeRuns: 0,
+      runs: 0, completed: 0, truncated: 0, errors: 0, fixtureRuns: 0, liveRuns: 0, unknownModeRuns: 0,
       candidateOccurrences: 0, validatedCandidateOccurrences: 0,
     },
     operations: Object.fromEntries(OPERATIONS.map((operation) => [operation, 0])),
@@ -67,6 +85,7 @@ function summarizeRuns(records, window) {
       'At most the newest 1000 records in the half-open [from, to) creation-time window are summarized; truncated output is not the complete window.',
       'Candidate counts are occurrences across runs, not distinct plans or applied recoveries. Score and validation batches are excluded from search outcomes.',
       'Fixture proposals remain pending. Fixture records cannot provide authoritative valid candidates or applied timetable outcomes.',
+      'Live validation counts describe recorded Platform assessments at the run time; historical lookup does not renew evidence or authorize application.',
       'Latency uses recorded operation time, excludes MongoDB insertion time, and uses nearest-rank percentiles; missing timings are excluded.',
       'Run records do not establish room utilization, university-wide availability or live Platform integration.',
     ],
@@ -80,7 +99,7 @@ function summarizeRuns(records, window) {
     const totals = result.totals;
     totals.runs++;
     totals[item.status === 'error' ? 'errors' : item.status]++;
-    totals[item.mode === 'fixture' ? 'fixtureRuns' : 'unknownModeRuns']++;
+    totals[item.mode === 'fixture' ? 'fixtureRuns' : item.mode === 'live' ? 'liveRuns' : 'unknownModeRuns']++;
     totals.candidateOccurrences += item.candidateCount;
     totals.validatedCandidateOccurrences += item.validatedCount;
     result.operations[item.operation]++;
@@ -91,8 +110,10 @@ function summarizeRuns(records, window) {
     }
     const candidates = item.response?.candidates ?? item.response?.rankedCandidates;
     for (let index = 0; index < item.candidateCount; index++) {
-      const status = Array.isArray(candidates) ? candidates[index]?.validationStatus : undefined;
-      const classified = ['pending', 'invalid', 'stale'].includes(status) ? status : 'unclassified';
+      const candidate = Array.isArray(candidates) ? candidates[index] : undefined;
+      const status = candidate?.validationStatus;
+      const classified = authoritativeAssessment(item, candidate) ? 'valid'
+        : ['pending', 'invalid', 'stale'].includes(status) ? status : 'unclassified';
       result.candidateStatuses[classified]++;
     }
     if (typeof item.elapsedMs === 'number' && Number.isFinite(item.elapsedMs) && item.elapsedMs >= 0) {

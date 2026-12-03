@@ -14,6 +14,10 @@ async function prepareAllocationInput(rawRequest, { platformClient, facilitiesCl
   const platform = parsePlatformSnapshot(platformData);
   const facilities = parseFacilitiesSnapshot(facilitiesData);
 
+  if (platform.mode !== facilities.mode) {
+    throw new AllocationInputError(422, 'INVALID_SNAPSHOT', 'Scenario and facilities snapshots must use the same input source mode.');
+  }
+
   if (request.scenarioId !== platform.scenarioId) {
     throw new AllocationInputError(404, 'SCENARIO_NOT_FOUND', 'The snapshot belongs to another scenario.');
   }
@@ -46,7 +50,7 @@ async function prepareAllocationInput(rawRequest, { platformClient, facilitiesCl
 
   // This prepares data only; it does not search, validate a proposal or change bookings.
   return {
-    mode: 'fixture',
+    mode: platform.mode,
     validationStatus: 'pending',
     request,
     snapshot: {

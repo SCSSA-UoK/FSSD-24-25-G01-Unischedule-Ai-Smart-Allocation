@@ -47,7 +47,7 @@ test('search outcomes exclude submitted score and validation batches while candi
   const original = structuredClone(records);
   const result = summarizeRuns(records, window);
   assert.deepEqual(result.totals, {
-    runs: 6, completed: 4, truncated: 1, errors: 1, fixtureRuns: 5, unknownModeRuns: 1,
+    runs: 6, completed: 4, truncated: 1, errors: 1, fixtureRuns: 5, liveRuns: 0, unknownModeRuns: 1,
     candidateOccurrences: 8, validatedCandidateOccurrences: 0,
   });
   assert.deepEqual(result.operations, { direct: 2, 'single-displacement': 1, 'multi-step': 1, score: 1, validate: 1 });
@@ -69,11 +69,56 @@ test('complete empty and truncated nonempty searches retain distinct outcome cou
   assert.equal(result.searchOutcomes.truncatedWithCandidates, 1);
 });
 
+test('live history is counted separately and only recorded Platform assessments contribute valid occurrences', () => {
+  const assessment = {
+    validationSource: 'platform',
+    rankedCandidates: [
+      { validationStatus: 'valid', validationEvidence: { source: 'platform', reportedStatus: 'valid' } },
+      { validationStatus: 'invalid', validationEvidence: { source: 'platform', reportedStatus: 'invalid' } },
+      { validationStatus: 'stale', validationEvidence: { source: 'platform', reportedStatus: 'valid' } },
+    ],
+  };
+  const records = [
+    run({ mode: 'live' }),
+    run({ mode: 'live', operation: 'score', response: { rankedCandidates: [{ validationStatus: 'pending' }] } }),
+    run({ mode: 'live', operation: 'validate', candidateCount: 3, validatedCount: 1, response: assessment }),
+    run({ operation: 'validate', response: { validationSource: 'fixture', rankedCandidates: [{ validationStatus: 'valid' }] } }),
+  ];
+  const original = structuredClone(records);
+  const result = summarizeRuns(records, window);
+  assert.equal(result.totals.runs, 4);
+  assert.equal(result.totals.liveRuns, 3);
+  assert.equal(result.totals.fixtureRuns, 1);
+  assert.equal(result.totals.unknownModeRuns, 0);
+  assert.equal(result.totals.validatedCandidateOccurrences, 1);
+  assert.deepEqual(result.candidateStatuses, { pending: 2, invalid: 1, stale: 1, valid: 1, unclassified: 1 });
+  assert.equal(result.searchOutcomes.completeWithCandidates, 1);
+  assert.deepEqual(records, original);
+});
+
+test('forged or inconsistent live validation counters cannot inflate historical validation counts', () => {
+  const fakeValid = { validationStatus: 'valid', validationEvidence: { source: 'platform', reportedStatus: 'valid' } };
+  const invalid = [
+    run({ mode: 'live', validatedCount: 1 }),
+    run({ mode: 'live', operation: 'score', validatedCount: 1, response: { validationSource: 'platform', rankedCandidates: [fakeValid] } }),
+    run({ operation: 'validate', validatedCount: 1, response: { validationSource: 'platform', rankedCandidates: [fakeValid] } }),
+    run({ mode: 'live', operation: 'validate', validatedCount: 1, response: { validationSource: 'fixture', rankedCandidates: [fakeValid] } }),
+    run({ mode: 'live', operation: 'validate', validatedCount: 0, response: { validationSource: 'platform', rankedCandidates: [fakeValid] } }),
+    run({ mode: 'live', operation: 'validate', validatedCount: 1, response: { validationSource: 'platform', rankedCandidates: [{ validationStatus: 'valid' }] } }),
+    run({ mode: 'live', operation: 'validate', candidateCount: 1, validatedCount: 1,
+      response: { validationSource: 'platform', rankedCandidates: [{ validationStatus: 'pending' }, fakeValid] } }),
+  ];
+  const result = summarizeRuns(invalid, window);
+  assert.equal(result.excluded.invalidRecords, invalid.length);
+  assert.equal(result.totals.runs, 0);
+  assert.equal(result.candidateStatuses.valid, 0);
+});
+
 test('invalid count metadata and out-of-window records are excluded rather than inflating results', () => {
   const invalid = [
     run({ candidateCount: -1 }), run({ candidateCount: 1.5 }), run({ candidateCount: 51 }),
     run({ validatedCount: 2 }), run({ validatedCount: 1 }), run({ operation: 'apply' }),
-    run({ schemaVersion: 2 }), run({ historical: false }), run({ mode: 'live' }),
+    run({ schemaVersion: 2 }), run({ historical: false }), run({ mode: 'unrecognized' }),
     run({ status: 'error' }), run({ createdAt: window.to }), run({ createdAt: 'invalid' }), null,
   ];
   const result = summarizeRuns([...invalid, run({ createdAt: window.from })], window);
@@ -131,6 +176,9 @@ test('Mongo analytics reads use fixed scalar filters, a safe projection, stable 
     _id: 0, schemaVersion: 1, historical: 1, operation: 1, status: 1, createdAt: 1,
     elapsedMs: 1, mode: 1, candidateCount: 1, validatedCount: 1,
     'response.candidates.validationStatus': 1, 'response.rankedCandidates.validationStatus': 1,
+    'response.validationSource': 1,
+    'response.rankedCandidates.validationEvidence.source': 1,
+    'response.rankedCandidates.validationEvidence.reportedStatus': 1,
   });
   assert.deepEqual(calls.slice(1), [['sort', { createdAt: -1, _id: -1 }], ['limit', 1001], ['toArray']]);
   result[0].candidateCount = 0;

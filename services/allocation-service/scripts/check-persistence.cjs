@@ -54,6 +54,7 @@ async function startChild(databaseName, ownedChildren) {
   assert.equal(fs.existsSync(missingEnvFile), false, 'The isolated environment path must not exist.');
   const env = {
     ...process.env,
+    ALLOCATION_DATA_SOURCE: 'fixture',
     ALLOCATION_PERSISTENCE: 'mongodb',
     ALLOCATION_DB: databaseName,
     ALLOCATION_MONGODB_URI: LOCAL_URI,

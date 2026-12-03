@@ -165,17 +165,17 @@ test('typed input errors preserve their status, code and safe details through th
 
 test('incorrect snapshot modes and invalid data are rejected instead of appearing platform-valid', async () => {
   const fixture = loadFixture('direct-room');
-  for (const alter of [
-    (snapshot) => { snapshot.mode = 'live'; },
-    (snapshot) => { snapshot.sessions[0].registeredStudents = -1; },
-    (snapshot) => { snapshot.sessions.push(structuredClone(snapshot.sessions[0])); },
+  for (const [alter, code] of [
+    [(snapshot) => { snapshot.mode = 'live'; }, 'INVALID_SNAPSHOT'],
+    [(snapshot) => { snapshot.sessions[0].registeredStudents = -1; }, 'INVALID_INPUT'],
+    [(snapshot) => { snapshot.sessions.push(structuredClone(snapshot.sessions[0])); }, 'INVALID_INPUT'],
   ]) {
     const clients = createFixtureClients({ fixture });
     const snapshot = await clients.platformClient.getScenarioSnapshot(fixture.scenarioId);
     alter(snapshot);
     clients.platformClient.getScenarioSnapshot = async () => structuredClone(snapshot);
     const response = await request(createApp({ clients })).post('/allocation/candidates').send(fixture.request);
-    assertError(response, 422, 'INVALID_INPUT');
+    assertError(response, 422, code);
     assert.equal(response.body.validationStatus, undefined);
   }
 });

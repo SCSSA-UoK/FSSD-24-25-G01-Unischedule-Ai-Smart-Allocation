@@ -1,6 +1,6 @@
 # Allocation module handover
 
-The allocation-owned module provides fixture-based search, scoring, copied previews, optional MongoDB history and measured analytics. All generated proposals remain pending authoritative Platform validation. It cannot approve or apply timetable changes.
+The allocation-owned module provides search, scoring, copied previews, optional MongoDB history and measured analytics. Fixture inputs remain the default; explicit configuration enables authenticated live HTTP reads and guarded whole-plan assessments. All generated/scored proposals remain pending until fresh authoritative evidence is accepted. It cannot approve or apply timetable changes.
 
 ## Delivered behavior
 
@@ -13,7 +13,8 @@ The allocation-owned module provides fixture-based search, scoring, copied previ
 | History | Optional acknowledged final run documents, complete candidates/evidence, historical lookup, explicit storage errors and restart durability |
 | Analytics | Bounded stored-run outcomes, candidate occurrences, assessment states and actual recorded latency; no campus-utilization or applied-recovery claims |
 | Measurement | Reproducible local fixture benchmark with raw samples, hardware, runtime, limits and interpretation boundaries |
-| Validation | Contract-tested transport and freshness checks; the real peer API/live input/authentication integration remains unavailable |
+| Input connections | Strict authenticated live catalog/snapshot clients, mode checks, version-consistent physical reads, limits and explicit errors; fixture mode stays the default |
+| Validation | Live client/origin guards, bound evidence and final freshness rereads; fixture evidence cannot grant validity; real peer integration remains unverified |
 
 ## Start locally
 
@@ -84,7 +85,7 @@ npm.cmd run build
 npm.cmd run test:e2e
 ```
 
-Browser checks use installed Chrome by default, desktop/mobile viewports, owned test servers on ports 3300 and 4301, fixture data and persistence disabled. They use the actual API for normal searches/comparisons; controlled response interception exercises errors, stale state and analytics rendering. The real MongoDB test separately proves analytics data access and counts. No backend fixture expectations are used as application answers.
+Browser checks use installed Chrome by default, desktop/mobile viewports, a freshly built production Next.js server on port 3300, an owned allocation test server on 4301, fixture data and persistence disabled. They use the actual API for normal searches/comparisons; controlled response interception exercises errors, stale state, live-shaped contracts and analytics rendering. The real MongoDB test separately proves analytics data access and counts. No backend fixture expectations are used as application answers.
 
 ## Outstanding integration
 
@@ -95,8 +96,10 @@ Current remote `develop` at `3744c0a` and `main` at `73b6672` were inspected on 
 | Platform / Member 1 | Dated scenario snapshot with revision and requirements; whole-plan validation with identity/version-bound evidence; agreed service credentials and protected-route behavior |
 | Facilities / Member 3 | Live room facts and dated restrictions with an agreed version/freshness contract |
 | Operations / Member 4 | Approval/handover using run/candidate IDs, followed by separately authorized Platform revalidation and simulation-only application |
-| Allocation / Member 2 | Wire those agreed live input adapters, verify real authentication/authorization and complete the team integration demonstration |
+| Allocation / Member 2 | Configure the implemented live adapters with agreed real endpoints/credentials, verify protected-route behavior and reproduce the team integration demonstration |
 
 Allocation currently has no route authentication. Historical IDs are not access-control tokens. Time changes, more than two displaced lectures, configurable scoring weights, campus utilization, retention/pruning and crash recovery for unfinished runs are not implemented. Current history stores immutable final records; a crash before insertion may leave no record.
 
-The [OpenAPI contract](../../contracts/openapi/allocation.openapi.yaml) and [service guide](README.md) describe the delivered boundary. Genuine live validation, protected-route tests and teammate review remain open; fixture regression checks do not close those dependencies.
+The [OpenAPI contract](../../contracts/openapi/allocation.openapi.yaml), [live connection contract](LIVE-INTEGRATION.md) and [service guide](README.md) describe the delivered boundary. Owned loopback HTTP contract tests verify the connection code, including authentication rejection and stale evidence. Genuine team-service validation, gateway authorization and teammate review remain open; contract tests do not close those dependencies.
+
+The connection-layer verification on 3 December passed **403 backend tests**, the production build, TypeScript and **67 desktop/mobile browser checks**, with one intentionally skipped duplicate mobile proxy case. The six-run local MongoDB restart check passed with deliberately invalid inherited live configuration, confirming isolation. A separate local MongoDB check verified live-assessment projection/counting using synthetic metadata in a generated test database that was removed afterward. These results verify Allocation code and its declared contract; they do not establish that the team services implement that contract.
