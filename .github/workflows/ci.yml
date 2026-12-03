@@ -1,0 +1,92 @@
+
+name: UniSchedule CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  # JOB 1: SPRING BOOT
+  platform:
+    name: Spring Boot Tests
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: services/platform-service
+
+    steps:
+      - name: Checkout repository   #It downloads the relevant repository revision into the runner.Without checkout, the runner wouldn't have your Spring Boot project files to compile.
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/platform-service/pom.xml
+
+      - name: Build and test Spring Boot
+        run: mvn -B verify
+
+
+  # JOB 2: NEXT.JS FRONTEND
+  frontend:
+    name: Next.js Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: apps/web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js application
+        run: npm run build
+
+
+  # JOB 3: ALLOCATION SERVICE
+  allocation:
+    name: Allocation Tests
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: services/allocation-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/allocation-service/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run allocation tests
+        run: npm test
