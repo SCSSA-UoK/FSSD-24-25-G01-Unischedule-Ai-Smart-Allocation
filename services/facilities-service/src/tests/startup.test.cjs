@@ -48,6 +48,25 @@ test('database errors report categories without driver messages or credentials',
   }
 });
 
+test('Atlas authentication code 8000 is classified without exposing its raw message', () => {
+  const error = {
+    name: 'MongoServerError',
+    code: 8000,
+    message: 'bad auth : authentication failed mongodb+srv://user:private_password@example.invalid',
+  };
+  const nested = {
+    name: 'MongooseServerSelectionError',
+    reason: { servers: new Map([['server', { error }]]) },
+  };
+  for (const candidate of [error, { cause: error }, nested]) {
+    const message = databaseErrorMessage(candidate);
+    assert.match(message, /authentication failed/);
+    assert.ok(!message.includes('private_password'));
+    assert.ok(!message.includes('mongodb+srv://'));
+  }
+  assert.match(databaseErrorMessage({ code: 8000, message: 'unrelated Atlas error' }), /connection or ping failed/);
+});
+
 test('startup connects with dbName, pings before HTTP, and never listens on failure', async (t) => {
   const { createApp } = require('../app');
   const appModule = require('../app');

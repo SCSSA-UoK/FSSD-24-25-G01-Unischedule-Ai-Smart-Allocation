@@ -20,7 +20,9 @@ function databaseErrorMessage(error) {
       errors.push(server.error, server.error?.cause);
     }
   }
-  if (errors.some((item) => item?.code === 18 || item?.codeName === 'AuthenticationFailed')) {
+  if (errors.some((item) => item?.code === 18 || item?.codeName === 'AuthenticationFailed'
+      // Atlas also uses 8000 for unrelated errors, so require the auth message.
+      || (item?.code === 8000 && /bad auth\s*:|authentication failed/i.test(String(item?.message ?? ''))))) {
     return 'MongoDB authentication failed. Check the Atlas database user and MONGODB_URI credentials.';
   }
   if (errors.some((item) => item?.code === 13 || item?.codeName === 'Unauthorized')) {
