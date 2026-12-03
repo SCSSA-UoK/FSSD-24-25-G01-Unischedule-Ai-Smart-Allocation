@@ -1,4 +1,6 @@
-export type ScenarioChoice = { scenarioId: string; name: string; affectedSessionId: string };
+export type DataMode = "fixture" | "live";
+export type ScenarioChoice = { scenarioId: string; name: string; affectedSessionId?: string };
+export type ScenarioCatalog = { mode: DataMode; scenarios: ScenarioChoice[] };
 export type AllocationSession = {
   sessionId: string;
   lecturerId: string;
@@ -11,7 +13,7 @@ export type AllocationSession = {
   endAt: string;
 };
 export type ScenarioDetails = {
-  mode: "fixture";
+  mode: DataMode;
   scenarioId: string;
   scenarioRevision: number;
   facilitiesVersion: string;
@@ -43,7 +45,7 @@ export type RoomCheck = {
 };
 export type SearchResponse = {
   runId: string;
-  mode: "fixture";
+  mode: DataMode;
   scope: "direct-only" | "single-displacement" | "bounded-multi-step";
   validationStatus: "pending";
   scenarioId: string;

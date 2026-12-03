@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, ArrowUpRight, Building2, Clock3, Info, LoaderCircle, Search, Users } from "lucide-react";
 import { AllocationApiError, findRooms, getScenario, getScenarios } from "./_lib/client";
-import type { RoomCandidate, ScenarioChoice, ScenarioDetails, SearchResult } from "./_lib/types";
+import type { DataMode, RoomCandidate, ScenarioChoice, ScenarioDetails, SearchResult } from "./_lib/types";
 import { saveComparisonDraft } from "./_lib/comparison-transfer";
 import styles from "./allocation.module.css";
 
@@ -47,6 +47,7 @@ function CandidateCard({ candidate, index }: { candidate: RoomCandidate; index: 
 export default function AllocationExplorer() {
   const router = useRouter();
   const [catalog, setCatalog] = useState<ScenarioChoice[]>([]);
+  const [catalogMode, setCatalogMode] = useState<DataMode | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<AllocationApiError | null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
@@ -70,10 +71,11 @@ export default function AllocationExplorer() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setCatalogLoading(true); setCatalogError(null);
-    getScenarios(controller.signal).then((items) => {
+    setCatalogLoading(true); setCatalogError(null); setCatalogMode(null); setScenario(null); clearSearch();
+    getScenarios(controller.signal).then(({ mode, scenarios: items }) => {
       if (controller.signal.aborted) return;
       setCatalog(items);
+      setCatalogMode(mode);
       setScenarioId((current) => items.some((item) => item.scenarioId === current) ? current : items[0]?.scenarioId ?? "");
     }).catch((error) => { if (!controller.signal.aborted) setCatalogError(errorFor(error)); })
       .finally(() => { if (!controller.signal.aborted) setCatalogLoading(false); });
@@ -81,18 +83,19 @@ export default function AllocationExplorer() {
   }, [catalogAttempt]);
 
   useEffect(() => {
-    if (!scenarioId) return;
+    if (!scenarioId || !catalogMode) return;
     const controller = new AbortController();
     setScenarioLoading(true); setScenarioError(null); setScenario(null); setSessionId("");
     getScenario(scenarioId, controller.signal).then((details) => {
       if (controller.signal.aborted) return;
+      if (details.mode !== catalogMode) throw new AllocationApiError("The scenario data source changed. Reload the scenario catalog before searching.", "SOURCE_MODE_CHANGED");
       const suggested = catalog.find((item) => item.scenarioId === scenarioId)?.affectedSessionId;
       setScenario(details);
       setSessionId(details.sessions.find((session) => session.sessionId === suggested)?.sessionId ?? details.sessions[0].sessionId);
     }).catch((error) => { if (!controller.signal.aborted) setScenarioError(errorFor(error)); })
       .finally(() => { if (!controller.signal.aborted) setScenarioLoading(false); });
     return () => controller.abort();
-  }, [scenarioId, scenarioAttempt, catalog]);
+  }, [scenarioId, scenarioAttempt, catalog, catalogMode]);
 
   useEffect(() => () => { activeSearch.current?.abort(); }, []);
 
@@ -103,7 +106,9 @@ export default function AllocationExplorer() {
   }
 
   function reloadScenario() {
-    clearSearch(); setScenarioAttempt((value) => value + 1);
+    clearSearch();
+    if (scenarioError?.code === "SOURCE_MODE_CHANGED") setCatalogAttempt((value) => value + 1);
+    else setScenarioAttempt((value) => value + 1);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -123,7 +128,7 @@ export default function AllocationExplorer() {
       const next = await findRooms(kind, {
         scenarioId: scenario.scenarioId, scenarioRevision: scenario.scenarioRevision, affectedSessionId: sessionId,
         allowedMoveCount: kind === "direct" ? 0 : allowance, limits: { maxCandidates: limit, timeoutMs: timeout },
-      }, scenario.facilitiesVersion, controller.signal);
+      }, scenario.facilitiesVersion, controller.signal, scenario.mode);
       if (!controller.signal.aborted && version === searchVersion.current) setResult(next);
     } catch (error) {
       if (!controller.signal.aborted && version === searchVersion.current) setSearchError(errorFor(error));
@@ -156,9 +161,9 @@ export default function AllocationExplorer() {
     <main>
       <section className={styles.hero}>
         <div><p className={styles.eyebrow}>ROOMS &amp; RECOVERY</p><h1>Allocation explorer</h1><p>Find a suitable room and compare bounded recovery proposals.</p></div>
-        <span className={styles.fixtureBadge}><span /> Fixture data</span>
+        <span className={styles.fixtureBadge}><span />{catalogLoading || !catalogMode ? "Data source pending" : catalogMode === "live" ? "Live service data" : "Fixture data"}</span>
       </section>
-      <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>These are fictional scenarios. Proposals are pending Platform validation and do not change timetable bookings.</p></div>
+      <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>{catalogMode === "fixture" ? "These are fictional scenarios. " : catalogMode === "live" ? "Scenario and room facts come from the configured services. " : "The scenario data source has not been confirmed. "}Proposals are pending Platform validation and do not change timetable bookings.</p></div>
 
       <div className={styles.workspace}>
         <section className={styles.searchPanel} aria-labelledby="search-heading">

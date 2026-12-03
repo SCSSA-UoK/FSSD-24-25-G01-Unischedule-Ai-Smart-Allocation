@@ -27,7 +27,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: 'npm run dev -- --hostname 127.0.0.1 --port 3300',
+      command: 'npm run build && npm run start -- --hostname 127.0.0.1 --port 3300',
       url: 'http://127.0.0.1:3300/allocation',
       env: {
         ALLOCATION_API_URL: 'http://127.0.0.1:4301',

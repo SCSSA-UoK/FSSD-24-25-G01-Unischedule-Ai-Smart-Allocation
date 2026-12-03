@@ -1,4 +1,4 @@
-import type { ScenarioChoice, ScenarioDetails, SearchRequest, SearchResponse, SearchResult } from "./types";
+import type { DataMode, ScenarioCatalog, ScenarioDetails, SearchRequest, SearchResponse, SearchResult } from "./types";
 
 export class AllocationApiError extends Error {
   constructor(message: string, public code?: string, public traceId?: string) { super(message); }
@@ -9,6 +9,7 @@ const id = (value: unknown): value is string => typeof value === "string" && /^[
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 const timestamp = (value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value));
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+const dataMode = (value: unknown): value is DataMode => value === "fixture" || value === "live";
 const invalidResponse = () => new AllocationApiError("The allocation service returned an unexpected response. Please try again.");
 
 async function request(path: string, signal: AbortSignal, body?: SearchRequest) {
@@ -28,20 +29,21 @@ async function request(path: string, signal: AbortSignal, body?: SearchRequest) 
   return { data, headers: response.headers };
 }
 
-export async function getScenarios(signal: AbortSignal): Promise<ScenarioChoice[]> {
+export async function getScenarios(signal: AbortSignal): Promise<ScenarioCatalog> {
   const { data } = await request("scenarios", signal);
-  if (!record(data) || data.mode !== "fixture" || !Array.isArray(data.scenarios)
-      || !data.scenarios.every((item) => record(item) && id(item.scenarioId) && id(item.affectedSessionId) && typeof item.name === "string")) {
+  if (!record(data) || !dataMode(data.mode) || !Array.isArray(data.scenarios)
+      || !data.scenarios.every((item) => record(item) && id(item.scenarioId)
+        && (item.affectedSessionId === undefined || id(item.affectedSessionId)) && typeof item.name === "string")) {
     throw invalidResponse();
   }
-  return data.scenarios as ScenarioChoice[];
+  return data as ScenarioCatalog;
 }
 
 export async function getScenario(scenarioId: string, signal: AbortSignal): Promise<ScenarioDetails> {
   const { data } = await request(`scenarios/${encodeURIComponent(scenarioId)}`, signal);
-  if (!record(data) || data.mode !== "fixture" || data.scenarioId !== scenarioId || !count(data.scenarioRevision)
+  if (!record(data) || !dataMode(data.mode) || data.scenarioId !== scenarioId || !count(data.scenarioRevision)
       || !id(data.facilitiesVersion) || data.timezone !== "Asia/Colombo" || !Array.isArray(data.sessions) || !data.sessions.length
-      || !data.sessions.every((session) => record(session) && id(session.sessionId)
+      || !data.sessions.every((session) => record(session) && id(session.sessionId) && id(session.lecturerId) && id(session.studentGroupId)
         && (session.roomId === null || id(session.roomId)) && count(session.registeredStudents) && session.registeredStudents > 0
         && strings(session.requiredFacilities) && count(session.requiredWorkingComputers)
         && timestamp(session.startAt) && timestamp(session.endAt) && Date.parse(session.endAt) > Date.parse(session.startAt))) {
@@ -50,9 +52,9 @@ export async function getScenario(scenarioId: string, signal: AbortSignal): Prom
   return data as ScenarioDetails;
 }
 
-export async function findRooms(kind: "direct" | "swap" | "multi", input: SearchRequest, facilitiesVersion: string, signal: AbortSignal): Promise<SearchResult> {
+export async function findRooms(kind: "direct" | "swap" | "multi", input: SearchRequest, facilitiesVersion: string, signal: AbortSignal, expectedMode: DataMode = "fixture"): Promise<SearchResult> {
   const { data, headers } = await request(kind === "direct" ? "candidates" : kind === "swap" ? "room-swaps" : "multi-step", signal, input);
-  if (!record(data) || data.mode !== "fixture" || data.validationStatus !== "pending" || !id(data.runId)
+  if (!record(data) || data.mode !== expectedMode || data.validationStatus !== "pending" || !id(data.runId)
       || data.scope !== (kind === "direct" ? "direct-only" : kind === "swap" ? "single-displacement" : "bounded-multi-step")
       || data.scenarioId !== input.scenarioId || data.scenarioRevision !== input.scenarioRevision || data.facilitiesVersion !== facilitiesVersion
       || typeof data.truncated !== "boolean" || !strings(data.reasons)

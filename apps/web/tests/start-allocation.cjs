@@ -13,6 +13,7 @@ assert.equal(fs.existsSync(envFile), false, 'The isolated browser-test environme
 startServer({
   env: {
     ALLOCATION_PORT: '4301',
+    ALLOCATION_DATA_SOURCE: 'fixture',
     ALLOCATION_PERSISTENCE: 'disabled',
     PROJECT_TIMEZONE: 'Asia/Colombo',
   },

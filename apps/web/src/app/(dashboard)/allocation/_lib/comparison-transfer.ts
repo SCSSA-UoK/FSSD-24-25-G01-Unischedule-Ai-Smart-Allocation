@@ -22,7 +22,7 @@ function projectDraft(value: unknown): ComparisonDraft {
   if (!id(request.scenarioId) || !integer(request.scenarioRevision, 0, Number.MAX_SAFE_INTEGER)
       || !id(request.affectedSessionId) || !integer(request.allowedMoveCount, 0, 3)
       || !record(request.limits) || !integer(request.limits.maxCandidates, 1, 50) || !integer(request.limits.timeoutMs, 1, 10000)
-      || data.mode !== "fixture" || data.validationStatus !== "pending"
+      || data.mode !== "fixture" && data.mode !== "live" || data.validationStatus !== "pending"
       || !["direct-only", "single-displacement", "bounded-multi-step"].includes(String(data.scope))
       || !id(data.runId) || data.scenarioId !== request.scenarioId || data.scenarioRevision !== request.scenarioRevision
       || !id(data.facilitiesVersion) || typeof data.truncated !== "boolean" || !textList(data.reasons)
@@ -60,7 +60,7 @@ function projectDraft(value: unknown): ComparisonDraft {
     },
     result: {
       data: {
-        runId: data.runId, mode: "fixture", scope: data.scope as SearchResponse["scope"], validationStatus: "pending",
+        runId: data.runId, mode: data.mode, scope: data.scope as SearchResponse["scope"], validationStatus: "pending",
         scenarioId: request.scenarioId, scenarioRevision: request.scenarioRevision, facilitiesVersion: data.facilitiesVersion,
         truncated: data.truncated, candidates, roomChecks: [], reasons: [...data.reasons],
       },

@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Building2, Info, LoaderCircle } from "lucide-react";
 import { AllocationApiError, getScenario } from "../_lib/client";
 import { loadComparisonDraft, type ComparisonDraft } from "../_lib/comparison-transfer";
-import type { AllocationSession, RoomMove, ScenarioDetails } from "../_lib/types";
+import type { AllocationSession, DataMode, RoomMove, ScenarioDetails } from "../_lib/types";
+import { parseValidationAssessment, type CandidateAssessment } from "../_lib/validation-assessment";
 import styles from "./comparison.module.css";
 
 type Components = { displacedExistingSessions: number; timeChangedSessions: number; buildingChangedSessions: number; totalUnusedSeats: number };
@@ -15,7 +16,7 @@ type RankedCandidate = {
   costBreakdown: Components & { weightedCosts: Components }; reasons: string[];
 };
 type ScoreResponse = {
-  runId: string; mode: "fixture"; scope: "submitted-candidates"; validationStatus: "pending";
+  runId: string; mode: DataMode; scope: "submitted-candidates"; validationStatus: "pending";
   scenarioId: string; scenarioRevision: number; facilitiesVersion: string;
   scoringPolicy: { version: string; weights: Components }; rankedCandidates: RankedCandidate[]; reasons: string[];
 };
@@ -76,7 +77,8 @@ function scoreRequest(draft: ComparisonDraft, candidates = draft.result.data.can
 }
 
 function parseScore(data: unknown, draft: ComparisonDraft, scenario: ScenarioDetails): ScoreResponse {
-  if (!record(data) || !id(data.runId) || data.mode !== "fixture" || data.scope !== "submitted-candidates" || data.validationStatus !== "pending"
+  if (!record(data) || !id(data.runId) || data.mode !== scenario.mode || scenario.mode !== draft.result.data.mode
+      || data.scope !== "submitted-candidates" || data.validationStatus !== "pending"
       || data.scenarioId !== scenario.scenarioId || data.scenarioRevision !== scenario.scenarioRevision || data.facilitiesVersion !== scenario.facilitiesVersion
       || !record(data.scoringPolicy) || data.scoringPolicy.version !== "allocation-cost-v1" || !record(data.scoringPolicy.weights)
       || !Array.isArray(data.rankedCandidates) || data.rankedCandidates.length !== draft.result.data.candidates.length || !textList(data.reasons)) throw invalidResponse();
@@ -125,13 +127,13 @@ export default function ComparisonClient() {
   const [selectedId, setSelectedId] = useState("");
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationError, setValidationError] = useState<AllocationApiError | null>(null);
-  const [validationNotice, setValidationNotice] = useState("");
+  const [assessment, setAssessment] = useState<CandidateAssessment | null>(null);
   const validationController = useRef<AbortController | null>(null);
   const validating = useRef(false);
 
   function clearValidation() {
     validationController.current?.abort(); validationController.current = null; validating.current = false;
-    setValidationBusy(false); setValidationError(null); setValidationNotice("");
+    setValidationBusy(false); setValidationError(null); setAssessment(null);
   }
 
   useEffect(() => {
@@ -142,8 +144,8 @@ export default function ComparisonClient() {
       const draft = loadComparisonDraft();
       if (!draft || !draft.result.data.candidates.length) { setScreen({ kind: "empty" }); return; }
       const scenario = await getScenario(draft.request.scenarioId, controller.signal);
-      if (scenario.scenarioRevision !== draft.request.scenarioRevision || scenario.facilitiesVersion !== draft.result.data.facilitiesVersion) {
-        throw new AllocationApiError("The scenario or room facts changed after this search. Return to the explorer and regenerate its proposals.", "STALE_SCENARIO");
+      if (scenario.mode !== draft.result.data.mode || scenario.scenarioRevision !== draft.request.scenarioRevision || scenario.facilitiesVersion !== draft.result.data.facilitiesVersion) {
+        throw new AllocationApiError("The data source, scenario or room facts changed after this search. Return to the explorer and regenerate its proposals.", "STALE_SCENARIO");
       }
       const score = parseScore(await post("score", scoreRequest(draft), controller.signal), draft, scenario);
       if (controller.signal.aborted) return;
@@ -157,6 +159,13 @@ export default function ComparisonClient() {
     return () => { controller.abort(); validationController.current?.abort(); };
   }, [attempt]);
 
+  useEffect(() => {
+    if (!assessment || assessment.source !== "platform" || assessment.status !== "valid") return;
+    const delay = Math.max(0, Date.parse(assessment.validatedAt) + 60001 - Date.now());
+    const timer = setTimeout(() => setAssessment((current) => current === assessment ? { ...current, status: "stale" } : current), delay);
+    return () => clearTimeout(timer);
+  }, [assessment]);
+
   const loaded = screen.kind === "loaded" ? screen.value : null;
   const selected = loaded?.score.rankedCandidates.find((candidate) => candidate.candidateId === selectedId);
   const after = loaded && selected ? copiedPreview(loaded.scenario.sessions, selected.moves) : [];
@@ -164,18 +173,17 @@ export default function ComparisonClient() {
 
   async function requestValidation() {
     if (!loaded || !selected || validating.current) return;
-    validating.current = true; setValidationBusy(true); setValidationError(null); setValidationNotice("");
+    validating.current = true; setValidationBusy(true); setValidationError(null); setAssessment(null);
     const controller = new AbortController(); validationController.current = controller;
     try {
       const chosen = loaded.draft.result.data.candidates.filter((candidate) => candidate.candidateId === selected.candidateId);
       const result = await post("validate", scoreRequest(loaded.draft, chosen), controller.signal);
       if (controller.signal.aborted) return;
-      if (!record(result) || result.mode !== "fixture" || result.validationStatus !== "pending" || result.validationSource !== "fixture"
-          || !Array.isArray(result.validatedCandidates) || result.validatedCandidates.length !== 0 || !Array.isArray(result.rankedCandidates)
-          || result.rankedCandidates.length !== 1 || !record(result.rankedCandidates[0])
-          || result.rankedCandidates[0].candidateId !== selected.candidateId
-          || !["pending", "invalid", "stale"].includes(String(result.rankedCandidates[0].validationStatus))) throw invalidResponse();
-      setValidationNotice(`Fixture validation reported ${result.rankedCandidates[0].validationStatus}. This is mock evidence and does not establish authoritative validity.`);
+      setAssessment(parseValidationAssessment(result, {
+        mode: loaded.scenario.mode, scenarioId: loaded.scenario.scenarioId,
+        scenarioRevision: loaded.scenario.scenarioRevision, facilitiesVersion: loaded.scenario.facilitiesVersion,
+        candidate: selected,
+      }));
     } catch (error) { if (!controller.signal.aborted) setValidationError(asError(error)); }
     finally {
       if (validationController.current === controller) { validating.current = false; validationController.current = null; setValidationBusy(false); }
@@ -185,8 +193,8 @@ export default function ComparisonClient() {
   return <div className={styles.shell}>
     <header className={styles.header}><Link href="/allocation" className={styles.brand}><Building2 size={24} aria-hidden="true" /><span>UniSchedule <b>AI</b><small>Room allocation</small></span></Link><nav><Link href="/allocation">Explorer</Link><Link href="/allocation/analytics">Analytics</Link></nav></header>
     <main>
-      <section className={styles.hero}><div><p className={styles.eyebrow}>COMPARE &amp; PREVIEW</p><h1>Candidate comparison</h1><p>Compare explained costs and inspect every proposed room move.</p></div><span className={styles.badge}>Fixture data</span></section>
-      <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>These are pending proposals. The preview changes a copy of the scenario; it does not update timetable bookings.</p></div>
+      <section className={styles.hero}><div><p className={styles.eyebrow}>COMPARE &amp; PREVIEW</p><h1>Candidate comparison</h1><p>Compare explained costs and inspect every proposed room move.</p></div><span className={styles.badge}>{loaded ? loaded.scenario.mode === "live" ? "Live service data" : "Fixture data" : "Data source pending"}</span></section>
+      <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>The preview changes a copy of the scenario; it does not update timetable bookings.</p></div>
       {screen.kind === "loading" && <div className={styles.panel} role="status"><LoaderCircle size={23} className={styles.spin} aria-hidden="true" /><p>Checking scenario versions and loading server-calculated costs…</p></div>}
       {screen.kind === "empty" && <section className={styles.panel}><h2>No candidates to compare</h2><p>Run a search in the explorer and choose Compare options to bring its proposals here.</p><Link href="/allocation" className={styles.action}>Open allocation explorer <ArrowRight size={15} aria-hidden="true" /></Link></section>}
       {(screen.kind === "error" || screen.kind === "stale") && <section className={styles.panel}>
@@ -200,7 +208,7 @@ export default function ComparisonClient() {
           <section className={styles.panel} aria-labelledby="alternatives-heading"><h2 id="alternatives-heading">Ranked alternatives</h2><p className={styles.help}>Lower cost is preferred under the fixed policy; it is not proof of a global optimum.</p><div className={styles.candidates}>
             {loaded.score.rankedCandidates.map((candidate) => <article key={candidate.candidateId} className={`${styles.candidate} ${candidate.candidateId === selectedId ? styles.selected : ""}`}>
               <div className={styles.optionHeader}><div><span className={styles.eyebrow}>RANK {candidate.rank}</span><h3>{label(candidate.kind)}</h3></div><div className={styles.cost}><strong data-testid="candidate-cost">{candidate.cost}</strong><span>penalty cost</span></div></div>
-              <p className={styles.help}>{candidate.moves.length} moves · {candidate.costBreakdown.displacedExistingSessions} other lectures moved</p><span className={styles.pending}>Pending validation</span>
+              <p className={styles.help}>{candidate.moves.length} moves · {candidate.costBreakdown.displacedExistingSessions} other lectures moved</p><span className={`${styles.pending} ${assessment?.candidateId === candidate.candidateId && assessment.status === "valid" ? styles.validated : ""}`}>{assessment?.candidateId === candidate.candidateId && assessment.source === "platform" ? assessment.status === "valid" ? "Platform validated" : assessment.status === "invalid" ? "Platform invalid" : "Platform evidence stale" : "Pending validation"}</span>
               <button aria-pressed={candidate.candidateId === selectedId} aria-label={`Preview option ${candidate.rank}`} className={styles.previewButton} onClick={() => { clearValidation(); setSelectedId(candidate.candidateId); }}>Show preview <ArrowRight size={14} aria-hidden="true" /></button>
             </article>)}
           </div></section>
@@ -217,9 +225,14 @@ export default function ComparisonClient() {
               <div className={styles.tableScroll} tabIndex={0} aria-label="Server-calculated cost components"><table><thead><tr><th>Component</th><th>Count</th><th>Weight</th><th>Contribution</th></tr></thead><tbody>{componentNames.map(([key, name]) => <tr key={key}><td>{name}</td><td>{selected.costBreakdown[key]}</td><td>{loaded.score.scoringPolicy.weights[key]}</td><td>{selected.costBreakdown.weightedCosts[key]}</td></tr>)}</tbody></table></div>
               <ul className={styles.reasons}>{selected.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
               <button className={styles.secondary} disabled={validationBusy} onClick={requestValidation}>{validationBusy ? "Requesting validation…" : "Request Platform validation"}</button>
-              <p className={styles.help}>Fixture-backed proposals cannot receive authoritative validation. An unavailable Platform is shown as an error.</p>
-              {validationError && <div className={styles.error} role="alert"><strong>Platform validation unavailable</strong><p>{validationError.message}</p>{validationError.traceId && <small>Reference: <code>{validationError.traceId}</code></small>}</div>}
-              {validationNotice && <div className={styles.warning} role="status">{validationNotice}</div>}
+              <p className={styles.help}>{loaded.scenario.mode === "fixture" ? "Fixture-backed proposals cannot receive authoritative validation. An unavailable Platform is shown as an error." : "A Platform assessment must match this complete plan and its current versions. Validation does not approve or apply a timetable change."}</p>
+              {validationError && <div className={styles.error} role="alert"><strong>{validationError.code === "INVALID_VALIDATION_EVIDENCE" ? "Platform response could not be trusted" : "Platform validation unavailable"}</strong><p>{validationError.message}</p>{validationError.traceId && <small>Reference: <code>{validationError.traceId}</code></small>}</div>}
+              {assessment && <div className={`${styles.assessment} ${assessment.source === "platform" && assessment.status === "valid" ? styles.validated : ""}`} role="status" data-testid="validation-assessment">
+                <h3>{assessment.source === "platform" ? "Platform" : "Fixture"} validation: {assessment.status}</h3>
+                <p>{assessment.source === "fixture" ? "This is mock evidence and does not establish authoritative validity." : "This assessment is evidence for the versions shown below. It is not approval or a timetable update."}</p>
+                <p>Reference: <code>{assessment.validationReference}</code><br />Assessed at {time(assessment.validatedAt)} · Asia/Colombo<br />Scenario revision {assessment.scenarioRevision} · Room facts <code>{assessment.facilitiesVersion}</code></p>
+                {assessment.conflicts.length > 0 && <ul>{assessment.conflicts.map((conflict, index) => <li key={index}>{conflict.message}</li>)}</ul>}
+              </div>}
             </section>
           </div>
         </div>

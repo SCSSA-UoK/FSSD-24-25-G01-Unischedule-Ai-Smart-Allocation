@@ -11,7 +11,7 @@ type Metrics = {
   window: { from: string; to: string };
   maxRuns: number;
   truncated: boolean;
-  totals: { runs: number; completed: number; truncated: number; errors: number; fixtureRuns: number; unknownModeRuns: number; candidateOccurrences: number; validatedCandidateOccurrences: number };
+  totals: { runs: number; completed: number; truncated: number; errors: number; fixtureRuns: number; liveRuns?: number; unknownModeRuns: number; candidateOccurrences: number; validatedCandidateOccurrences: number };
   operations: Record<"direct" | "single-displacement" | "multi-step" | "score" | "validate", number>;
   searchOutcomes: { completeWithCandidates: number; completeWithoutCandidates: number; truncatedWithCandidates: number; truncatedWithoutCandidates: number; errors: number };
   candidateStatuses: { pending: number; invalid: number; stale: number; valid: number; unclassified: number };
@@ -32,6 +32,7 @@ function validMetrics(value: unknown): value is Metrics {
       || !Number.isFinite(Date.parse(value.window.from)) || !Number.isFinite(Date.parse(value.window.to))
       || typeof value.truncated !== "boolean" || !Number.isSafeInteger(value.maxRuns)
       || !counts(value.totals, ["runs", "completed", "truncated", "errors", "fixtureRuns", "unknownModeRuns", "candidateOccurrences", "validatedCandidateOccurrences"])
+      || isRecord(value.totals) && value.totals.liveRuns !== undefined && !counts(value.totals, ["liveRuns"])
       || !counts(value.operations, Object.keys(operationLabels))
       || !counts(value.searchOutcomes, ["completeWithCandidates", "completeWithoutCandidates", "truncatedWithCandidates", "truncatedWithoutCandidates", "errors"])
       || !counts(value.candidateStatuses, ["pending", "invalid", "stale", "valid", "unclassified"])
@@ -102,7 +103,7 @@ export default function AnalyticsClient() {
         <p className={base.help}>Loaded period: {metrics.window.from} to {metrics.window.to} (end exclusive). Newest {metrics.maxRuns} records at most.</p>
         {metrics.truncated && <div className={base.warning}><strong>History sample is limited</strong><p>More records exist in this period. These totals describe only the returned sample.</p></div>}
         <div className={styles.cards}>
-          <div><span>Stored runs</span><strong data-testid="analytics-run-count">{metrics.totals.runs}</strong></div><div><span>Fixture runs</span><strong>{metrics.totals.fixtureRuns}</strong></div><div><span>Candidate occurrences</span><strong>{metrics.totals.candidateOccurrences}</strong></div><div><span>Validated candidate occurrences</span><strong>{metrics.totals.validatedCandidateOccurrences}</strong></div>
+          <div><span>Stored runs</span><strong data-testid="analytics-run-count">{metrics.totals.runs}</strong></div><div><span>Fixture runs</span><strong>{metrics.totals.fixtureRuns}</strong></div><div><span>Live service runs</span><strong data-testid="analytics-live-count">{metrics.totals.liveRuns ?? "Not reported"}</strong></div><div><span>Candidate occurrences</span><strong>{metrics.totals.candidateOccurrences}</strong></div><div><span>Validated candidate occurrences</span><strong>{metrics.totals.validatedCandidateOccurrences}</strong></div>
         </div>
         <p className={base.help}>Run outcomes: {metrics.totals.completed} completed · {metrics.totals.truncated} limited · {metrics.totals.errors} errors. Completion does not imply scheduling approval.</p>
         {metrics.totals.runs === 0 ? <div className={styles.panel}><h2>No stored runs in this period</h2><p className={base.muted}>Run allocation searches with persistence enabled, or choose another date range.</p></div> : <div className={styles.columns}>
