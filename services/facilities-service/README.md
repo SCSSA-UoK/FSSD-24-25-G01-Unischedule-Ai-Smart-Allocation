@@ -6,7 +6,7 @@
 
 Facilities describes campus spaces and whether their physical resources are usable. It owns rooms, laboratories, equipment, maintenance and restrictions. Spring Boot owns official and simulated bookings. A room can be physically usable while already booked; these are different checks.
 
-**Available now:** a minimal Express bootstrap with root `.env` loading, validated configuration, and a Mongoose connection to `FACILITIES_DB`. Startup performs a read-only MongoDB ping before listening. Room models, application endpoints, seed data and UI integration remain **planned**.
+**Available now:** a minimal Express bootstrap with root `.env` loading, validated configuration, and a Mongoose connection to `FACILITIES_DB`. Startup performs a read-only MongoDB ping before listening. An insert-only Faculty of Science directory seed is available with `npm run seed:faculty`; see [directory data and verification](../../data/facilities/README.md). Room models, application endpoints and live UI integration remain **planned**.
 
 ### Run the database connection bootstrap
 
