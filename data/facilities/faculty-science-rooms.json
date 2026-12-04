@@ -1,0 +1,17 @@
+[
+  { "code": "A7 308", "building": "A7", "name": "Room 308", "type": null, "floor": "", "notes": "Used for Statistics examinations." },
+  { "code": "A7 309", "building": "A7", "name": "Laboratory 309", "type": "Laboratory", "floor": "", "notes": "Used for Computer Science and Statistics practical examinations." },
+  { "code": "A7 406", "building": "A7", "name": "Hall 406", "type": "Hall", "floor": "", "notes": "Used for an academic event by the Department of Statistics and Computer Science." },
+  { "code": "A8 303", "building": "A8", "name": "Room 303", "type": null, "floor": "", "notes": "Used for a Department of Industrial Management workshop." },
+  { "code": "A11 201", "building": "A11", "name": "Hall 201", "type": "Hall", "floor": "", "notes": "Used for academic workshops and conference sessions." },
+  { "code": "A11 207", "building": "A11", "name": "Room 207", "type": null, "floor": "", "notes": "Used for written examinations and conference sessions." },
+  { "code": "A11 301", "building": "A11", "name": "Hall 301", "type": "Hall", "floor": "", "notes": "Used for examinations and conference sessions." },
+  { "code": "A11 307", "building": "A11", "name": "Room 307", "type": null, "floor": "", "notes": "Used for ICAPS technical sessions." },
+  { "code": "B1 212", "building": "B1", "name": "Lecture Theatre", "type": "Lecture Theatre", "floor": "", "notes": "Venue for the ICAPS 2026 inauguration." },
+  { "code": "B1 223", "building": "B1", "name": "Physics Laboratory", "type": "Laboratory", "floor": "Ground", "notes": "Ground-floor physics laboratory." },
+  { "code": "B1 303", "building": "B1", "name": "Room 303", "type": null, "floor": "1", "notes": "First-floor room used for conference sessions." },
+  { "code": "B1 323", "building": "B1", "name": "Room 323", "type": null, "floor": "1", "notes": "First-floor room used for conference sessions." },
+  { "code": "B1 324", "building": "B1", "name": "Room 324", "type": null, "floor": "", "notes": "Identified on the ICAPS 2026 Faculty Map. Its function is unconfirmed." },
+  { "code": "B1 343", "building": "B1", "name": "Room 343", "type": null, "floor": "1", "notes": "First-floor room used for conference sessions." },
+  { "code": "B1 350", "building": "B1", "name": "Board Room", "type": "Meeting Room", "floor": "1", "notes": "First-floor board room." }
+]
