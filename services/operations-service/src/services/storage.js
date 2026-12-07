@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { DisruptionModel } = require('../models/disruption');
 const { RecoveryCaseModel } = require('../models/recovery-case');
+const { ApprovalRecordModel } = require('../models/approval-record');
 const { AuditLogModel } = require('../models/audit-log');
 
 const PRIORITY_WEIGHT = {
@@ -22,6 +23,7 @@ class Storage {
   constructor() {
     this.disruptions = new Map();
     this.recoveryRequests = new Map();
+    this.approvalRecords = new Map();
     this.auditLogs = [];
     this.idempotencyRecords = new Map();
   }
@@ -171,6 +173,35 @@ class Storage {
     return { ...updated };
   }
 
+  async saveApprovalRecord(record) {
+    const entry = { ...record };
+    this.approvalRecords.set(entry.decisionId, entry);
+    if (this.isMongoConnected) {
+      await ApprovalRecordModel.create(entry);
+    }
+    return entry;
+  }
+
+  async getApprovalRecordById(decisionId) {
+    if (this.isMongoConnected) {
+      const doc = await ApprovalRecordModel.findOne({ decisionId }).lean();
+      if (doc) {
+        return doc;
+      }
+    }
+    const item = this.approvalRecords.get(decisionId);
+    return item ? { ...item } : null;
+  }
+
+  async getApprovalRecordsByCaseId(caseId) {
+    if (this.isMongoConnected) {
+      return ApprovalRecordModel.find({ caseId }).sort({ decidedAt: 1 }).lean();
+    }
+    return Array.from(this.approvalRecords.values())
+      .filter((r) => r.caseId === caseId)
+      .sort((a, b) => new Date(a.decidedAt) - new Date(b.decidedAt));
+  }
+
   async saveAuditLog(entry) {
     const log = { ...entry };
     this.auditLogs.push(log);
@@ -200,11 +231,13 @@ class Storage {
   async clear() {
     this.disruptions.clear();
     this.recoveryRequests.clear();
+    this.approvalRecords.clear();
     this.auditLogs = [];
     this.idempotencyRecords.clear();
     if (this.isMongoConnected) {
       await DisruptionModel.deleteMany({});
       await RecoveryCaseModel.deleteMany({});
+      await ApprovalRecordModel.deleteMany({});
       await AuditLogModel.deleteMany({});
     }
   }

@@ -21,6 +21,8 @@ const recoveryCaseSchema = new mongoose.Schema(
     selectedPlanId: { type: String, default: null },
     decisionId: { type: String, default: null },
     applicationId: { type: String, default: null },
+    applicationStatus: { type: String, default: null },
+    reconciling: { type: Boolean, default: false },
     version: { type: Number, default: 1 },
     createdAt: { type: String, required: true },
     updatedAt: { type: String, required: true }
@@ -62,6 +64,8 @@ function createRecoveryCaseModel({
     selectedPlanId: null,
     decisionId: null,
     applicationId: null,
+    applicationStatus: null,
+    reconciling: false,
     version: 1,
     createdAt: now,
     updatedAt: now
