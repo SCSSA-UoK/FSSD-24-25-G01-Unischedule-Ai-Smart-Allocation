@@ -20,7 +20,7 @@ The system combines:
 - Spring Boot for core timetable management and conflict validation.
 - Python and FastAPI for Agentic AI workflows.
 - Node.js microservices for room optimization, facilities management, and academic operations.
-- Next.js for the web application.
+- React + Vite for the web application.
 - MongoDB for data storage.
 - REST APIs for communication between microservices.
 
@@ -174,7 +174,7 @@ Each service performs a specific responsibility and communicates with the other 
 
 ```mermaid
 flowchart TD
-    A[Next.js Frontend] --> B[Spring Boot Platform Service]
+    A[React + Vite Frontend] --> B[Spring Boot Platform Service]
 
     B <--> C[FastAPI Agentic AI Service]
     B <--> D[Room Allocation Service]
@@ -199,7 +199,7 @@ The services use separate logical databases or collections within MongoDB, with 
 
 | Service | Technology | Responsibility |
 |---|---|---|
-| Web Application | Next.js | User interfaces and dashboards |
+| Web Application | React + Vite | User interfaces and dashboards |
 | Platform Service | Spring Boot | Authentication, timetables, conflict validation |
 | Agent Service | FastAPI | AI investigation and recommendation workflows |
 | Allocation Service | Node.js | Room allocation and optimization |
@@ -225,7 +225,7 @@ Responsible for developing the central platform and intelligent recovery system.
 
 - Create the GitHub repository.
 - Initialize the project structure.
-- Configure the shared Next.js application.
+- Configure the shared React + Vite application.
 - Create reusable frontend components.
 - Configure MongoDB.
 - Set up Docker Compose.
@@ -574,7 +574,7 @@ unischedule-ai/
 │
 ├── apps/
 │   └── web/
-│       └── Next.js frontend
+│       └── React + Vite frontend
 │
 ├── services/
 │   ├── platform-service/
@@ -706,8 +706,8 @@ These endpoints represent the proposed service interfaces and will be finalized 
 
 | Service | Port |
 |---|---|
-| Next.js Frontend | 3000 |
-| Spring Boot Platform | 8080 |
+| React + Vite Frontend | 3000 |
+| Spring Boot Platform | 8081 |
 | FastAPI Agent | 8000 |
 | Allocation Service | 4001 |
 | Facilities Service | 4002 |
@@ -726,46 +726,53 @@ These endpoints represent the proposed service interfaces and will be finalized 
 - MongoDB
 - Postman
 
-### Current project status
+### Current project status and setup
 
-The repository initially provides the planned project structure, sample files, documentation, and local MongoDB setup.
+The active frontend is `apps/react-web`: React 19, Vite, TypeScript, React Router, plain CSS/CSS Modules, Lucide and native Fetch. React makes the university demonstration's state, effects, props, event handlers and reusable components explicit. Existing page designs and behavior are retained.
 
-The application services must be initialized and implemented.
+Implemented routes: `/` (lecturer timetables and room lookup), `/degree-timetables`, `/simulations`, `/facilities`, `/allocation`, `/allocation/compare`, `/allocation/analytics`. Refreshing nested routes works through the production HTML fallback. Planned login, imports, Operations and AI pages are not implemented.
 
-### Basic setup
-
-Clone the repository:
-
-```bash
-git clone <YOUR-REPOSITORY-URL>
-cd unischedule-ai
-```
-
-Create the environment file:
-
-```bash
-cp .env.example .env
-```
-
-For Windows PowerShell:
+From the repository root:
 
 ```powershell
 Copy-Item .env.example .env
-```
-
-Start the available MongoDB development container:
-
-```bash
+# Set MONGODB_URI for your local/approved database in .env.
 docker compose up -d mongodb
+npm.cmd ci --prefix apps/react-web
+Copy-Item apps/react-web/.env.example apps/react-web/.env
+npm.cmd run dev --prefix apps/react-web
 ```
 
-Check the running containers:
+Open **http://127.0.0.1:3000**. In a separate terminal start Platform:
 
-```bash
-docker compose ps
+```powershell
+cd services/platform-service
+mvn.cmd spring-boot:run
 ```
 
-The remaining application startup commands will be documented after the individual services are implemented.
+Platform requires Java 21+ and installed Maven, and runs on **8081**. The checked-in Maven wrapper files are empty, so use the installed `mvn.cmd` command above. Imported reference data must already exist; the frontend never substitutes invented sessions. Allocation pages need their independent service:
+
+```powershell
+npm.cmd ci --prefix services/allocation-service
+npm.cmd start --prefix services/allocation-service
+```
+
+The Facilities directory preserves its existing session-only editing and reference-data warnings; it is not a persistent Facilities API client. The independently maintained backend can be started with `npm.cmd ci --prefix services/facilities-service` followed by `npm.cmd start --prefix services/facilities-service`, but currently has no directory CRUD endpoints. Operations and Agent are documentation-only service skeletons.
+
+The browser fetches same-origin `/platform-api/*` and `/allocation/api/*`. Development Vite proxies use a private Node gateway; production uses the same gateway plus static files. Service connections and protected Allocation processing stay server-side. Backend authentication is not reimplemented in React. Each page can show a service error without requiring every microservice.
+
+```powershell
+npm.cmd run typecheck --prefix apps/react-web
+npm.cmd test --prefix apps/react-web
+npm.cmd run build --prefix apps/react-web
+npm.cmd run test:e2e --prefix apps/react-web
+# Serve the production build:
+npm.cmd start --prefix apps/react-web
+```
+
+Browser checks require Chrome and the Allocation dependencies above. Optional real Platform checks: set `$env:LIVE_PLATFORM='1'` before running browser tests with a running imported Platform service. Root `.env` belongs to backends; `apps/react-web/.env` configures the frontend gateway. Keep all credentials out of `VITE_` variables.
+
+See [frontend setup, architecture, environment, production and test details](apps/react-web/README.md).
 
 ## 15. Timetable Validation Rules
 
@@ -834,7 +841,7 @@ The system must also identify situations where no valid recovery is possible.
 ### Phase 1 — Project Foundation
 
 - Create the repository.
-- Initialize Next.js.
+- Initialize React + Vite.
 - Initialize Spring Boot.
 - Initialize FastAPI.
 - Initialize Node.js microservices.
@@ -972,9 +979,9 @@ The key contribution of UniSchedule AI is the integration of intelligent investi
 
 ### Project Status
 
-**Currently in the initial development and architecture stage.**
+**Reference timetable browsing, simulations, the Facilities reference directory and Allocation pages are implemented.**
 
-All services and features described above represent the planned project scope and will be implemented incrementally by the team.
+The roadmap also describes planned capabilities. Authentication, Operations, Agent workflows and complete live Allocation peer contracts remain team integration work.
 
 ---
 

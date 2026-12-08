@@ -2,7 +2,7 @@
 
 ## Member 1 — Foundation, Spring Boot, Agentic AI
 
-1. Initialize the repository, Docker, MongoDB and the shared Next.js shell.
+1. Initialize the repository, Docker, MongoDB and the shared React + Vite shell.
 2. Implement JWT login, role checks, platform settings and common API response/error conventions.
 3. Build the **authoritative demonstration schedule** with timetable sessions and conflict validation.
 4. Add timetable import (CSV/XLSX first), validation preview, immutable baseline snapshots and simulation scenarios.
@@ -45,7 +45,7 @@
 
 ## Shared contract
 
-- All members develop feature pages inside `apps/web/src/app/(dashboard)/` and avoid editing each other's routes.
+- All members develop feature pages inside `apps/react-web/src/pages/` and avoid editing each other's routes.
 - Agree on IDs: `scenarioId`, `sessionId`, `roomId`, `disruptionId`, `recoveryPlanId`, `runId`.
 - Assign one reviewer per PR; require relevant tests and updated contract docs.
 - If a service is unavailable, downstream clients should show an understandable error, not fake successful results.

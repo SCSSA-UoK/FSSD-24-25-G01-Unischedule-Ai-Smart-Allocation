@@ -306,7 +306,7 @@ Do not count approval as recovery. Return null for empty denominators and explai
 
 ## 12. Frontend pages and dashboards
 
-Build proposed routes under `apps/web/src/app/(dashboard)/operations/` in the shared Next.js app:
+Build proposed routes under `apps/react-web/src/pages/Operations/` in the shared React + Vite app:
 
 - **Incident form/board:** type, interval, sessions, priority, filters and age.
 - **Recovery details:** lifecycle timeline, constraint-sync state, real investigation progress and retry controls.
@@ -359,7 +359,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../../../.env') });
 | `OPERATIONS_DB=operations_db` | Optional proposed root key |
 | `USE_MOCK_CLIENTS=true` | Proposed development-only fixture adapter key |
 
-The template's `SPRING_PORT=8080` does not override the hardcoded Java port today. Never expose service credentials through `NEXT_PUBLIC_*`. Define authentication verification settings with Member 1 once the auth contract exists. No fabricated production key belongs here.
+The template's `SPRING_PORT=8081` does not override the hardcoded Java port today. Never expose service credentials through `VITE_*`. Define authentication verification settings with Member 1 once the auth contract exists. No fabricated production key belongs here.
 
 ## 14. Independent dummy-data workflow and tests
 
