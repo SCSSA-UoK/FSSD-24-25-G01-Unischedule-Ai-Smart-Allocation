@@ -543,6 +543,9 @@ export default function Home() {
         <Link href="/simulations">
           Simulations &amp; Conflicts
         </Link>
+        <Link href="/degree-timetables">
+          Degree Timetables
+        </Link>
       </nav>
 
       {tab === "lecturers" ? (
