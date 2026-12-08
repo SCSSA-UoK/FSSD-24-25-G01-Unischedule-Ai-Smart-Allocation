@@ -310,7 +310,7 @@ If revision or restrictions change, mark results stale and regenerate/revalidate
 
 ## 10. Frontend requirements
 
-The explorer is implemented under `apps/web/src/app/(dashboard)/allocation/` at `/allocation`. It uses a feature-owned same-origin proxy, displays read-only backend requirements and handles pending proposals, both relocation moves, original room checks, loading, cancellation, empty/truncated results and explicit errors. It also distinguishes temporary results from saved historical runs. See the [web setup and browser tests](../../apps/web/README.md). Shared platform rewrites, navigation and other members' pages are unchanged; an authenticated gateway remains a team integration task.
+The explorer is implemented under `apps/react-web/src/pages/Allocation/` at `/allocation`. It uses a feature-owned same-origin proxy, displays read-only backend requirements and handles pending proposals, both relocation moves, original room checks, loading, cancellation, empty/truncated results and explicit errors. It also distinguishes temporary results from saved historical runs. See the [web setup and browser tests](../../apps/react-web/README.md). Shared platform rewrites, navigation and other members' pages are unchanged; an authenticated gateway remains a team integration task.
 
 The comparison page rechecks snapshot versions, obtains canonical costs from the server, and previews all moves on copied sessions. Changing the selected option never writes bookings. The analytics page uses the historical endpoint and explicitly reports unavailable storage, empty periods and capped samples. Further integration work includes:
 
@@ -414,7 +414,7 @@ Startup rejects unavailable MongoDB with a value-free error. The driver uses bou
 | `ALLOCATION_DB=allocation_db` | Explicit allocation-owned database; allowed names begin `allocation_` |
 | `USE_MOCK_CLIENTS=true` | Proposed development-only fixture adapter key |
 
-The template's `SPRING_PORT=8080` does not override the current hardcoded Java port. Container URLs will differ from localhost when application containers are introduced. Keep `.env` untracked; never expose secrets via `NEXT_PUBLIC_*`.
+The template's `SPRING_PORT=8081` does not override the current hardcoded Java port. Container URLs will differ from localhost when application containers are introduced. Keep `.env` untracked; never expose secrets via `VITE_*`.
 
 Validation settings are read after the root environment loader, with the same shell precedence. An invalid configured URL, missing token, mismatched live Platform origin or invalid deadline stops startup with a value-free configuration error. Leave the origin unset until the peer service implements the connection contract. Configuring an origin alone cannot validate fixture data. Input-mode settings and request/response contracts are in [the live connection guide](LIVE-INTEGRATION.md).
 

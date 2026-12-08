@@ -4,7 +4,7 @@
 
 ## Page source and editing
 
-The existing `/facilities` page loads this file through `apps/web/src/lib/facilities/faculty-data.ts` and `facilities-service.ts`. The nine fictional frontend records have been removed. There is currently no Facilities room API or booking integration. Register, edit and delete affect only the current page session and reset on refresh; the page states this. MongoDB admin changes are not yet read by this page.
+The existing `/facilities` page loads this file through `apps/react-web/src/lib/facilities/faculty-data.ts` and `facilities-service.ts`. The nine fictional frontend records have been removed. There is currently no Facilities room API or booking integration. Register, edit and delete affect only the current page session and reset on refresh; the page states this. MongoDB admin changes are not yet read by this page.
 
 New directory records have `capacity: null`, `status: "Unknown"`, and an empty equipment list. Unknown types are `null`. Unknown floors remain blank. The UI displays explicit unconfirmed labels. No production allocation logic consumes this directory; its capacity helper rejects unknown capacities for minimum-seat requests.
 

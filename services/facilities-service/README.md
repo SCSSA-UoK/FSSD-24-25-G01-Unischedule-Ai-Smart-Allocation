@@ -282,7 +282,7 @@ Use HTTP clients with timeouts, trace IDs and bounded retries. If Operations is 
 
 ## 12. Frontend pages and dashboards
 
-Build proposed routes under `apps/web/src/app/(dashboard)/facilities/` in the shared Next.js app:
+Build proposed routes under `apps/react-web/src/pages/Facilities/` in the shared React + Vite app:
 
 - **Campus directory:** campus/building/floor navigation and room forms.
 - **Facilities:** physical status, capacity, equipment and restriction calendar, with platform booking overlays.
@@ -332,7 +332,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../../../.env'), qu
 | `FACILITIES_DB=facilities_db` | Optional proposed root key |
 | `USE_MOCK_CLIENTS=true` | Proposed development-only fixture adapter key |
 
-The template's `SPRING_PORT=8080` currently does not override Java's hardcoded port. `NEXT_PUBLIC_API_BASE_URL` is a browser-facing URL, not a place for internal credentials. Keep `.env` untracked; `.env.example` is the safe template. Container URLs will differ when application containers are introduced.
+The template's `SPRING_PORT=8081` currently does not override Java's hardcoded port. Frontend gateway URLs are server-side settings in `apps/react-web/.env`; `VITE_*` values are public and must never contain credentials. Keep `.env` untracked; `.env.example` is the safe template. Container URLs will differ when application containers are introduced.
 
 ## 14. Independent development and testing
 

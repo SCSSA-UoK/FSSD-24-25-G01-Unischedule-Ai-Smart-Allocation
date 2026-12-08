@@ -29,12 +29,12 @@ npm.cmd start
 In a second terminal:
 
 ```powershell
-cd apps/web
+cd apps/react-web
 npm.cmd ci
 npm.cmd run dev
 ```
 
-Open `http://localhost:3000/allocation`. The web proxy defaults to the allocation service at `http://127.0.0.1:4001`; the existing Platform rewrite and other members' pages are unchanged. See the [web guide](../../apps/web/README.md) for connection settings.
+Open `http://localhost:3000/allocation`. The web proxy defaults to the allocation service at `http://127.0.0.1:4001`; the existing Platform gateway and other members' pages are unchanged. See the [web guide](../../apps/react-web/README.md) for connection settings.
 
 To record history and view actual analytics, use a running local MongoDB and set these values in the allocation terminal before starting it:
 
@@ -78,14 +78,14 @@ On 3 December 2026, a separate authenticated Atlas check initialized allocation-
 
 The benchmark uses identical inputs for three strategies over all seven fictional fixtures, with three warmups and twenty measured samples per case. It makes no network/database/validation calls and updates the checked-in [raw measurements](benchmarks/fixture-benchmark.json). See [performance interpretation](PERFORMANCE.md); timings are not a production service-level guarantee.
 
-From `apps/web`:
+From `apps/react-web`:
 
 ```powershell
 npm.cmd run build
 npm.cmd run test:e2e
 ```
 
-Browser checks use installed Chrome by default, desktop/mobile viewports, a freshly built production Next.js server on port 3300, an owned allocation test server on 4301, fixture data and persistence disabled. They use the actual API for normal searches/comparisons; controlled response interception exercises errors, stale state, live-shaped contracts and analytics rendering. The real MongoDB test separately proves analytics data access and counts. No backend fixture expectations are used as application answers.
+Browser checks use installed Chrome by default, desktop/mobile viewports, a freshly built production React application and Node gateway on port 3300, an owned allocation test server on 4301, fixture data and persistence disabled. They use the actual API for normal searches/comparisons; controlled response interception exercises errors, stale state, live-shaped contracts and analytics rendering. The real MongoDB test separately proves analytics data access and counts. No backend fixture expectations are used as application answers.
 
 ## Outstanding integration
 
