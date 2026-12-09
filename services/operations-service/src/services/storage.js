@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { DisruptionModel } = require('../models/disruption');
 const { RecoveryCaseModel } = require('../models/recovery-case');
 const { ApprovalRecordModel } = require('../models/approval-record');
+const { NotificationModel } = require('../models/notification');
 const { AuditLogModel } = require('../models/audit-log');
 
 const PRIORITY_WEIGHT = {
@@ -24,6 +25,7 @@ class Storage {
     this.disruptions = new Map();
     this.recoveryRequests = new Map();
     this.approvalRecords = new Map();
+    this.notifications = new Map();
     this.auditLogs = [];
     this.idempotencyRecords = new Map();
   }
@@ -220,6 +222,72 @@ class Storage {
       .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
   }
 
+  async listAllAuditLogs() {
+    if (this.isMongoConnected) {
+      return AuditLogModel.find({}).sort({ createdAt: 1 }).lean();
+    }
+    return [...this.auditLogs].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  }
+
+  async saveNotification(notification) {
+    const entry = { ...notification };
+    this.notifications.set(entry.notificationId, entry);
+    if (this.isMongoConnected) {
+      await NotificationModel.findOneAndUpdate(
+        { notificationId: entry.notificationId },
+        entry,
+        { upsert: true, returnDocument: 'after' }
+      );
+    }
+    return entry;
+  }
+
+  async getNotificationById(notificationId) {
+    if (this.isMongoConnected) {
+      const doc = await NotificationModel.findOne({ notificationId }).lean();
+      if (doc) {
+        return doc;
+      }
+    }
+    const item = this.notifications.get(notificationId);
+    return item ? { ...item } : null;
+  }
+
+  async getNotificationByDeduplicationKey(deduplicationKey) {
+    if (this.isMongoConnected) {
+      const doc = await NotificationModel.findOne({ deduplicationKey }).lean();
+      if (doc) {
+        return doc;
+      }
+    }
+    for (const item of this.notifications.values()) {
+      if (item.deduplicationKey === deduplicationKey) {
+        return { ...item };
+      }
+    }
+    return null;
+  }
+
+  async listNotifications({ recipientId, deliveryStatus, read, caseId } = {}) {
+    let items;
+    if (this.isMongoConnected) {
+      const query = {};
+      if (recipientId) query.recipientId = recipientId;
+      if (deliveryStatus) query.deliveryStatus = deliveryStatus;
+      if (read !== undefined) query.read = read;
+      if (caseId) query.caseId = caseId;
+      items = await NotificationModel.find(query).sort({ createdAt: -1 }).lean();
+    } else {
+      items = Array.from(this.notifications.values()).map((n) => ({ ...n }));
+      if (recipientId) items = items.filter((n) => n.recipientId === recipientId);
+      if (deliveryStatus) items = items.filter((n) => n.deliveryStatus === deliveryStatus);
+      if (read !== undefined) items = items.filter((n) => n.read === read);
+      if (caseId) items = items.filter((n) => n.caseId === caseId);
+      items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    }
+    return items;
+  }
+
   getIdempotency(key) {
     return this.idempotencyRecords.get(key) || null;
   }
@@ -232,12 +300,14 @@ class Storage {
     this.disruptions.clear();
     this.recoveryRequests.clear();
     this.approvalRecords.clear();
+    this.notifications.clear();
     this.auditLogs = [];
     this.idempotencyRecords.clear();
     if (this.isMongoConnected) {
       await DisruptionModel.deleteMany({});
       await RecoveryCaseModel.deleteMany({});
       await ApprovalRecordModel.deleteMany({});
+      await NotificationModel.deleteMany({});
       await AuditLogModel.deleteMany({});
     }
   }

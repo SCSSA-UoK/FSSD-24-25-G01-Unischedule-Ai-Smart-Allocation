@@ -4,6 +4,7 @@ const { transitionCaseStatus } = require('./case-lifecycle');
 const { computePlanHash } = require('./investigations');
 const { createApprovalRecordModel } = require('../models/approval-record');
 const { platformClient } = require('../clients/platform-client');
+const { queueAppliedNotifications } = require('./notifications');
 
 function hashPayload(payload) {
   return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
@@ -298,6 +299,23 @@ async function applyApprovedCase(
       }
     });
 
+    // Queue simulated in-app notifications; delivery failure never rolls back applied state.
+    let notificationsQueued = 0;
+    try {
+      const disruption = await storage.getDisruptionById(appliedCase.disruptionId);
+      const sent = await queueAppliedNotifications({
+        recoveryCase: appliedCase,
+        disruption,
+        applicationId: receipt.applicationId,
+        moves: plan.moves,
+        actorId,
+        traceId
+      });
+      notificationsQueued = sent.length;
+    } catch {
+      notificationsQueued = 0;
+    }
+
     return {
       caseId: appliedCase.caseId,
       status: appliedCase.status,
@@ -305,6 +323,7 @@ async function applyApprovedCase(
       previousRevision: receipt.previousRevision,
       scenarioRevision: appliedCase.scenarioRevision,
       isMock: receipt.isMock,
+      notificationsQueued,
       version: appliedCase.version
     };
   } catch (error) {
