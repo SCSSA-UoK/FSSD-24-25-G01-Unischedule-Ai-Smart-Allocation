@@ -1,0 +1,641 @@
+{
+  "description": "UniSchedule AI Year 1 & Year 2 Semester II data update. Class times and room codes are transcribed from user-provided 2024/2025 Faculty of Science timetable PDFs; lecturer associations are user reports and should not be interpreted as verified staff attendance.",
+  "catalog": [
+    {
+      "yearOfStudy": 1,
+      "moduleCode": "STAT 12643",
+      "moduleTitle": "Probability Distributions & Applications I",
+      "lecturers": [
+        "Dr. (Mrs.) A.P. Hewaarachchi"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "screen+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 1,
+      "moduleCode": "STAT 12652",
+      "moduleTitle": "Optimization II",
+      "lecturers": [
+        "Prof. D.D.M. Jayasundara"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "screen+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 1,
+      "moduleCode": "PMAT 12253",
+      "moduleTitle": "Theory of Calculus",
+      "lecturers": [
+        "Dr. M.H.L. Weerasinghe"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 1,
+      "moduleCode": "PMAT 12242",
+      "moduleTitle": "Discrete Mathematics II",
+      "lecturers": [
+        "Dr. S.V. Ann Almeida",
+        "Dr. G.S. Wijesiri"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 2,
+      "moduleCode": "STAT 22632",
+      "moduleTitle": "Survey Methods and Sampling Techniques",
+      "lecturers": [
+        "Dr. A.M.C.H. Attanayake"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 2,
+      "moduleCode": "STAT 22642",
+      "moduleTitle": "Statistical Inference II",
+      "lecturers": [
+        "Dr. H.W.B. Kavinga"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 2,
+      "moduleCode": "STAT 22651",
+      "moduleTitle": "Statistics Laboratory",
+      "lecturers": [
+        "Ms. Y.N. Rajapaksha"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 2,
+      "moduleCode": "COSC 22073",
+      "moduleTitle": "Computer Architecture",
+      "lecturers": [
+        "Mr. S.T. Sandunwala"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 2,
+      "moduleCode": "COSC 22083",
+      "moduleTitle": "Database Management Systems",
+      "lecturers": [
+        "Mr. P.M.D.S. Amarasooriya"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 2,
+      "moduleCode": "PMAT 22293",
+      "moduleTitle": "Functions of Several Variables",
+      "lecturers": [
+        "Ms. N.A.S.N. Wimaladharma"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    },
+    {
+      "yearOfStudy": 2,
+      "moduleCode": "PMAT 22282",
+      "moduleTitle": "Ordinary Differential Equations",
+      "lecturers": [
+        "Dr. Upeksha Perera"
+      ],
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "sourceCategory": "user+pdf",
+      "facultyVerified": false
+    }
+  ],
+  "sessions": [
+    {
+      "yearOfStudy": 1,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "roomCode": "A11 307",
+      "moduleCodes": [
+        "STAT 12643"
+      ],
+      "moduleTitle": "Probability Distributions & Applications I",
+      "reportedLecturerNames": [
+        "Dr. (Mrs.) A.P. Hewaarachchi"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 1 - Semester II Timetable - Academic Year 2024.2025 - 10.09.2026.pdf",
+      "sourceRevision": "2026-09-10",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 1,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "FRIDAY",
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "roomCode": "A11 201",
+      "moduleCodes": [
+        "STAT 12643"
+      ],
+      "moduleTitle": "Probability Distributions & Applications I",
+      "reportedLecturerNames": [
+        "Dr. (Mrs.) A.P. Hewaarachchi"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 1 - Semester II Timetable - Academic Year 2024.2025 - 10.09.2026.pdf",
+      "sourceRevision": "2026-09-10",
+      "sourcePage": 3,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 1,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "WEDNESDAY",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "roomCode": "A11 201",
+      "moduleCodes": [
+        "STAT 12652"
+      ],
+      "moduleTitle": "Optimization II",
+      "reportedLecturerNames": [
+        "Prof. D.D.M. Jayasundara"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 1 - Semester II Timetable - Academic Year 2024.2025 - 10.09.2026.pdf",
+      "sourceRevision": "2026-09-10",
+      "sourcePage": 2,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 1,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "MONDAY",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "roomCode": "A7 406",
+      "moduleCodes": [
+        "PMAT 12253"
+      ],
+      "moduleTitle": "Theory of Calculus",
+      "reportedLecturerNames": [
+        "Dr. M.H.L. Weerasinghe"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 1 - Semester II Timetable - Academic Year 2024.2025 - 10.09.2026.pdf",
+      "sourceRevision": "2026-09-10",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 1,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "WEDNESDAY",
+      "startTime": "11:00",
+      "endTime": "11:50",
+      "roomCode": "B1 212",
+      "moduleCodes": [
+        "PMAT 12253"
+      ],
+      "moduleTitle": "Theory of Calculus",
+      "reportedLecturerNames": [
+        "Dr. M.H.L. Weerasinghe"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 1 - Semester II Timetable - Academic Year 2024.2025 - 10.09.2026.pdf",
+      "sourceRevision": "2026-09-10",
+      "sourcePage": 2,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 1,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "08:00",
+      "endTime": "09:50",
+      "roomCode": "B1 212",
+      "moduleCodes": [
+        "PMAT 12242"
+      ],
+      "moduleTitle": "Discrete Mathematics II",
+      "reportedLecturerNames": [
+        "Dr. S.V. Ann Almeida",
+        "Dr. G.S. Wijesiri"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 1 - Semester II Timetable - Academic Year 2024.2025 - 10.09.2026.pdf",
+      "sourceRevision": "2026-09-10",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "MONDAY",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "roomCode": "A11 307",
+      "moduleCodes": [
+        "STAT 22632"
+      ],
+      "moduleTitle": "Survey Methods and Sampling Techniques",
+      "reportedLecturerNames": [
+        "Dr. A.M.C.H. Attanayake"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "MONDAY",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "roomCode": "A11 207",
+      "moduleCodes": [
+        "STAT 22642"
+      ],
+      "moduleTitle": "Statistical Inference II",
+      "reportedLecturerNames": [
+        "Dr. H.W.B. Kavinga"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "WEDNESDAY",
+      "startTime": "13:00",
+      "endTime": "15:50",
+      "roomCode": null,
+      "moduleCodes": [
+        "STAT 22651"
+      ],
+      "moduleTitle": "Statistics Laboratory",
+      "reportedLecturerNames": [
+        "Ms. Y.N. Rajapaksha"
+      ],
+      "sessionType": "LAB",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 2,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": false
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "MONDAY",
+      "startTime": "16:00",
+      "endTime": "17:50",
+      "roomCode": "A7 406",
+      "moduleCodes": [
+        "COSC 22073",
+        "BECS 22233"
+      ],
+      "moduleTitle": "Computer Architecture",
+      "reportedLecturerNames": [
+        "Mr. S.T. Sandunwala"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "08:00",
+      "endTime": "08:50",
+      "roomCode": "A7 406",
+      "moduleCodes": [
+        "COSC 22073",
+        "BECS 22233"
+      ],
+      "moduleTitle": "Computer Architecture",
+      "reportedLecturerNames": [
+        "Mr. S.T. Sandunwala"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "09:00",
+      "endTime": "10:50",
+      "roomCode": null,
+      "moduleCodes": [
+        "COSC 22083"
+      ],
+      "moduleTitle": "Database Management Systems",
+      "reportedLecturerNames": [],
+      "sessionType": "LAB",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified. Lab instructor not established by the lecturer-to-module report; do not assume the module lecturer teaches this lab.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": false
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "13:00",
+      "endTime": "14:50",
+      "roomCode": "A7 406",
+      "moduleCodes": [
+        "COSC 22083",
+        "BECS 22243"
+      ],
+      "moduleTitle": "Database Management Systems",
+      "reportedLecturerNames": [
+        "Mr. P.M.D.S. Amarasooriya"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "THURSDAY",
+      "startTime": "13:00",
+      "endTime": "13:50",
+      "roomCode": "B1 212",
+      "moduleCodes": [
+        "COSC 22083",
+        "BECS 22243"
+      ],
+      "moduleTitle": "Database Management Systems",
+      "reportedLecturerNames": [
+        "Mr. P.M.D.S. Amarasooriya"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 2,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "TUESDAY",
+      "startTime": "15:00",
+      "endTime": "15:50",
+      "roomCode": "B1 212",
+      "moduleCodes": [
+        "PMAT 22293"
+      ],
+      "moduleTitle": "Functions of Several Variables",
+      "reportedLecturerNames": [
+        "Ms. N.A.S.N. Wimaladharma"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 1,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "THURSDAY",
+      "startTime": "08:00",
+      "endTime": "09:50",
+      "roomCode": "A7 406",
+      "moduleCodes": [
+        "PMAT 22293"
+      ],
+      "moduleTitle": "Functions of Several Variables",
+      "reportedLecturerNames": [
+        "Ms. N.A.S.N. Wimaladharma"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 2,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    },
+    {
+      "yearOfStudy": 2,
+      "academicYear": "2024/2025",
+      "semester": "II",
+      "dayOfWeek": "THURSDAY",
+      "startTime": "10:00",
+      "endTime": "11:50",
+      "roomCode": "A7 406",
+      "moduleCodes": [
+        "PMAT 22282"
+      ],
+      "moduleTitle": "Ordinary Differential Equations",
+      "reportedLecturerNames": [
+        "Dr. Upeksha Perera"
+      ],
+      "sessionType": "LECTURE",
+      "group": null,
+      "sourceFile": "Year 2 - Semester II Timetable - Academic Year 2024.2025 - 25.09.2026.pdf",
+      "sourceRevision": "2026-09-25",
+      "sourcePage": 2,
+      "sourceNotes": "Source is 2024/2025 historical timetable; lecturer attribution separately user-reported and provisional; lecture groups not verified.",
+      "simulationOnly": true,
+      "facultyAuthorizedForLiveUse": false,
+      "studentGroupsVerified": false,
+      "roomOccupancyKnown": true
+    }
+  ],
+  "aliases": {
+    "Dr. (Mrs.) A.P. Hewaarachchi": [
+      "Dr. (Mrs.) A.P. Hewaarachchi",
+      "Anuradha Hewaarachchi",
+      "Miss Anuradha Hewaarachchi"
+    ],
+    "Prof. D.D.M. Jayasundara": [
+      "Prof. D.D.M. Jayasundara",
+      "Dr. (Mrs.) D.D.M. Jayasundara"
+    ],
+    "Dr. M.H.L. Weerasinghe": [
+      "Dr. M.H.L. Weerasinghe",
+      "M.H.L. Weerasinghe"
+    ],
+    "Dr. S.V. Ann Almeida": [
+      "Dr. S.V. Ann Almeida",
+      "S.V.A. Almeida",
+      "Dr. S.V.A. Almeida"
+    ],
+    "Dr. G.S. Wijesiri": [
+      "Dr. G.S. Wijesiri",
+      "G.S. Wijesiri"
+    ],
+    "Dr. A.M.C.H. Attanayake": [
+      "Dr. A.M.C.H. Attanayake",
+      "Dr. A.M.C.H. Aththanayake"
+    ],
+    "Dr. H.W.B. Kavinga": [
+      "Dr. H.W.B. Kavinga",
+      "Dr. Bashitha Kavinga",
+      "Dr. Bashitha Kawinga"
+    ],
+    "Ms. Y.N. Rajapaksha": [
+      "Ms. Y.N. Rajapaksha",
+      "Ms. Yasmi Rajapaksha",
+      "Y.N. Rajapaksha"
+    ],
+    "Mr. S.T. Sandunwala": [
+      "Mr. S.T. Sandunwala",
+      "S.T. Sandunwala"
+    ],
+    "Mr. P.M.D.S. Amarasooriya": [
+      "Mr. P.M.D.S. Amarasooriya",
+      "Dr. Dilanka Shehan Amarasooriya",
+      "Dilanka Shehan Amarasooriya"
+    ],
+    "Ms. N.A.S.N. Wimaladharma": [
+      "Ms. N.A.S.N. Wimaladharma",
+      "N.A.S.N. Wimaladharma"
+    ],
+    "Dr. Upeksha Perera": [
+      "Dr. Upeksha Perera",
+      "Upeksha Perera"
+    ]
+  },
+  "notIncluded": "COST 22073 is a separate code in the Year 2 PDF, not merged with COSC 22073. Data for unnamed rooms is null. No new current availability inferred."
+}
