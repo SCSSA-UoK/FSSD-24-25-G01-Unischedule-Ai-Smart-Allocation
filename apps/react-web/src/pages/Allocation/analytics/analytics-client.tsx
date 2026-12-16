@@ -93,7 +93,7 @@ export default function AnalyticsClient() {
   }
 
   return <div className={base.shell}>
-    <header className={base.header}><Link className={base.brand} to="/allocation">UniSchedule <b>AI</b></Link><nav className={base.nav}><Link className={base.backLink} to="/allocation">Allocation explorer</Link><Link className={base.backLink} to="/">Timetable</Link></nav></header>
+    <header className={base.header}><Link className={base.brand} to="/allocation">UniSchedule <b>AI</b></Link><nav className={base.nav}><Link className={base.backLink} to="/allocation">Allocation explorer</Link><Link className={base.backLink} to="/allocation/results">Saved results</Link><Link className={base.backLink} to="/">Timetable</Link></nav></header>
     <main><section className={base.hero}><div><p className={base.eyebrow}>MEASURED RUN HISTORY</p><h1>Allocation analytics</h1><p>Recorded search outcomes and computation times.</p></div><span className={base.fixtureBadge}>Historical data</span></section>
       <div className={base.notice}><p>Finding a candidate is not an applied recovery or authoritative validation. Fixture runs remain separate from live scheduling outcomes.</p></div>
       <form className={styles.filters} onSubmit={update}><label>From date (UTC)<input type="date" required value={fromDate} onChange={(event) => setFromDate(event.target.value)} /></label><label>Through date (UTC)<input type="date" required value={throughDate} onChange={(event) => setThroughDate(event.target.value)} /></label><button className={base.secondary} type="submit" disabled={loading}>Update period</button><button className={base.secondary} type="button" disabled={loading} onClick={() => setAttempt((value) => value + 1)}>Refresh analytics</button></form>

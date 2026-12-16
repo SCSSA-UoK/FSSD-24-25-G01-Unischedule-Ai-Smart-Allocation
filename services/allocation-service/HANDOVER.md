@@ -9,11 +9,12 @@ The allocation-owned module provides search, scoring, copied previews, optional 
 | Search | Direct rooms, one-lecture relocation/swap, and bounded breadth-first search moving at most two other lectures |
 | Constraints | Every moved lecture's capacity, equipment, computers, full original interval, room occupancy and restrictions are checked against the complete copied final assignment |
 | Ranking | Fixed `allocation-cost-v1` costs, component explanations and stable candidate-ID ties; unrelated extra moves cannot pad a recovery plan |
-| Web | `/allocation`, `/allocation/compare` and `/allocation/analytics`, with version checks, copied before/after assignments, errors and loading states |
+| Web | Home dashboard overview, `/allocation`, `/allocation/compare`, `/allocation/analytics` and `/allocation/results/:runId`, with version checks, copied before/after assignments, errors and loading states |
 | History | Optional acknowledged final run documents, complete candidates/evidence, historical lookup, explicit storage errors and restart durability |
 | Analytics | Bounded stored-run outcomes, candidate occurrences, assessment states and actual recorded latency; no campus-utilization or applied-recovery claims |
 | Measurement | Reproducible local fixture benchmark with raw samples, hardware, runtime, limits and interpretation boundaries |
 | Input connections | Strict authenticated live catalog/snapshot clients, mode checks, version-consistent physical reads, limits and explicit errors; fixture mode stays the default |
+| Imported context | Read-only Platform reference sessions with filters, source flags, provenance and missing-requirement checks; kept separate from search scenarios |
 | Validation | Live client/origin guards, bound evidence and final freshness rereads; fixture evidence cannot grant validity; real peer integration remains unverified |
 
 ## Start locally
@@ -50,6 +51,10 @@ For Atlas, put the private connection string in `ALLOCATION_MONGODB_URI` in the 
 Storage defaults disabled. A MongoDB URI alone does not opt in. Never commit credentials. MongoDB database credentials are separate from Platform route authentication and do not enable authoritative validation. Atlas connectivity must be checked separately; configuration and mocked tests alone do not prove a live connection. Disabled storage gives an explicit analytics/history error; the web app does not replace it with invented data.
 
 ## Demonstration
+
+First, with Platform running and reference records already imported, open **Imported Platform records** on `/allocation`. Select a record and show its reported weekday, time, room code and source revision. Review the missing requirements and disabled room search. Refresh rereads Platform; it does not import or edit data. The reported count is fetched, never hardcoded. This verifies the reference connection, not authoritative timetable validation. The following search demonstrations use the separate fictional scenarios.
+
+The home dashboard's **Allocation workspace** shows the actual configured scenario count and recorded runs/candidate occurrences for seven UTC dates. Show independent loading and retry behavior if storage or an input service is unavailable. Use **Saved results** to look up a stored run ID, or follow **View saved run** after a persisted search. The historical screen shows the saved moves and assessment time without treating them as current approval.
 
 1. Choose **Direct room**, session S007, and run direct search. HALL_A fits 60 students; the proposal remains pending.
 2. Choose **Single relocation** and run direct search. No suitable empty room is found. Change search type to **One lecture relocation or swap** with allowance 1: both S001 to ROOM_C and S007 to HALL_A are shown together.

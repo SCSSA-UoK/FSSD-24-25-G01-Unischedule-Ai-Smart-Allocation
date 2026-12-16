@@ -48,7 +48,7 @@ export async function forward(request: Request, path: string[]) {
   try {
     const allowed = request.method === "POST"
       ? path.length === 1 && ["candidates", "room-swaps", "multi-step", "score", "validate"].includes(path[0])
-      : path.length === 1 && ["scenarios", "analytics"].includes(path[0])
+      : path.length === 1 && ["scenarios", "analytics", "reference-sessions"].includes(path[0])
         || path.length === 2 && (path[0] === "scenarios" && idPattern.test(path[1]) || path[0] === "results" && runPattern.test(path[1]));
     const query = new URL(request.url).searchParams;
     const analyticsQuery = request.method !== "POST" && path.length === 1 && path[0] === "analytics";

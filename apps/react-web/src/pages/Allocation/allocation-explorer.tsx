@@ -7,6 +7,7 @@ import { ArrowRight, ArrowUpRight, Building2, Clock3, Info, LoaderCircle, Search
 import { AllocationApiError, findRooms, getScenario, getScenarios } from "./_lib/client";
 import type { DataMode, RoomCandidate, ScenarioChoice, ScenarioDetails, SearchResult } from "./_lib/types";
 import { saveComparisonDraft } from "./_lib/comparison-transfer";
+import ImportedRecords from "./imported-records";
 import styles from "./allocation.module.css";
 
 const localTime = (value: string) => new Intl.DateTimeFormat("en-GB", {
@@ -156,19 +157,21 @@ export default function AllocationExplorer() {
   return <div className={styles.shell}>
     <header className={styles.header}>
       <Link to="/" className={styles.brand}><span className={styles.brandIcon}><Building2 size={23} aria-hidden="true" /></span><span>UniSchedule <b>AI</b><small>Room allocation</small></span></Link>
-      <nav className={styles.nav}><Link to="/allocation/analytics" className={styles.backLink}>Run analytics</Link><Link to="/" className={styles.backLink}>Timetable explorer <ArrowUpRight size={16} aria-hidden="true" /></Link></nav>
+      <nav className={styles.nav}><Link to="/allocation/results" className={styles.backLink}>Saved results</Link><Link to="/allocation/analytics" className={styles.backLink}>Run analytics</Link><Link to="/" className={styles.backLink}>Timetable explorer <ArrowUpRight size={16} aria-hidden="true" /></Link></nav>
     </header>
     <main>
       <section className={styles.hero}>
         <div><p className={styles.eyebrow}>ROOMS &amp; RECOVERY</p><h1>Allocation explorer</h1><p>Find a suitable room and compare bounded recovery proposals.</p></div>
-        <span className={styles.fixtureBadge}><span />{catalogLoading || !catalogMode ? "Data source pending" : catalogMode === "live" ? "Live service data" : "Fixture data"}</span>
+        <div><p className={styles.help}>Scenario search mode</p><span className={styles.fixtureBadge}><span />{catalogLoading || !catalogMode ? "Data source pending" : catalogMode === "live" ? "Live service data" : "Fixture data"}</span></div>
       </section>
+      <ImportedRecords />
       <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>{catalogMode === "fixture" ? "These are fictional scenarios. " : catalogMode === "live" ? "Scenario and room facts come from the configured services. " : "The scenario data source has not been confirmed. "}Proposals are pending Platform validation and do not change timetable bookings.</p></div>
 
       <div className={styles.workspace}>
         <section className={styles.searchPanel} aria-labelledby="search-heading">
           <div className={styles.panelTitle}><Search size={19} aria-hidden="true" /><h2 id="search-heading">Set up a search</h2></div>
           {catalogError && <><ErrorNotice error={catalogError} /><button className={styles.secondary} onClick={() => setCatalogAttempt((value) => value + 1)}>Retry loading scenarios</button></>}
+          {!catalogLoading && !catalogError && catalog.length === 0 && <p role="status" className={styles.help}>No allocation scenarios are available from the configured source. Imported weekly records need complete requirements before they can become search scenarios.</p>}
           <form onSubmit={submit}>
             <fieldset disabled={busy || catalogLoading}>
               <label htmlFor="allocation-scenario">Scenario</label>
@@ -223,7 +226,7 @@ export default function AllocationExplorer() {
             {!busy && !result && !searchError && <div className={styles.empty}><Search size={28} aria-hidden="true" /><h3>{cancelled ? "Search cancelled" : "Ready when you are"}</h3><p>{cancelled ? "No results from the cancelled request will be shown." : "Choose a scenario, review its requirements and find room proposals."}</p></div>}
             {result && <>
               {result.data.truncated && <div className={styles.warning}><strong>Search incomplete</strong><p>Only a limited set of alternatives is shown because a result or time limit was reached. This does not prove that no solution exists.</p></div>}
-              {!result.data.candidates.length && <div className={styles.empty}><Building2 size={28} aria-hidden="true" /><h3>{result.data.truncated ? "No options found in the checked search" : result.data.scope === "direct-only" ? "No suitable empty room found" : "No single-displacement plan found"}</h3><p>{result.data.scope === "direct-only" ? "A relocation may still be possible. Try the relocation search to explore moving one other lecture." : "Review the move allowance and room rejection reasons below."}</p></div>}
+              {!result.data.candidates.length && <div className={styles.empty}><Building2 size={28} aria-hidden="true" /><h3>{result.data.truncated ? "No options found in the checked search" : result.data.scope === "direct-only" ? "No suitable empty room found" : result.data.scope === "bounded-multi-step" ? "No plan found within the displacement limit" : "No single-displacement plan found"}</h3><p>{result.data.scope === "direct-only" ? "A relocation may still be possible. Try the relocation search to explore moving one other lecture." : "Review the move allowance and room rejection reasons below."}</p></div>}
               <div className={styles.candidates}>{result.data.candidates.map((candidate, index) => <CandidateCard key={candidate.candidateId} candidate={candidate} index={index} />)}</div>
               {result.data.candidates.length > 0 && <button className={styles.secondary} onClick={compareOptions}>Compare options</button>}
               {result.data.searchStats && <p className={styles.help}>{result.data.searchStats.exploredStates} assignment states checked. Search is limited to {result.data.searchStats.maxDisplaced} other lectures and {result.data.searchStats.maxStates} generated states.</p>}
@@ -232,7 +235,7 @@ export default function AllocationExplorer() {
                 {result.data.roomChecks.length ? <div className={styles.tableScroll} tabIndex={0} aria-label="Original room checks"><table><thead><tr><th>Room</th><th>Original status</th><th>Reasons</th></tr></thead><tbody>{result.data.roomChecks.map((check) => <tr key={check.roomId}><td><strong>{check.roomId}</strong></td><td>{check.eligible ? "Suitable and free" : !check.suitable ? "Requirements not met" : "Occupied"}</td><td>{check.reasons.length ? check.reasons.map((reason, index) => <p key={index}>{reason.message}</p>) : "Passes local room checks."}</td></tr>)}</tbody></table></div> : <p className={styles.help}>No rooms were checked for this request.</p>}
               </details>
               <ul className={styles.searchReasons}>{result.data.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
-              <footer className={styles.run}><div><strong>{result.persistence === "enabled" ? "Saved run" : result.persistence === "disabled" ? "Temporary result · storage is off" : "Storage status unavailable"}</strong><code>{result.data.runId}</code></div>{result.storedUrl && <a href={result.storedUrl} target="_blank" rel="noreferrer">View saved run <ArrowUpRight size={14} aria-hidden="true" /></a>}</footer>
+              <footer className={styles.run}><div><strong>{result.persistence === "enabled" ? "Saved run" : result.persistence === "disabled" ? "Temporary result · storage is off" : "Storage status unavailable"}</strong><code>{result.data.runId}</code></div>{result.storedUrl && <Link to={`/allocation/results/${result.data.runId}`}>View saved run <ArrowUpRight size={14} aria-hidden="true" /></Link>}</footer>
             </>}
           </section>
         </div>
