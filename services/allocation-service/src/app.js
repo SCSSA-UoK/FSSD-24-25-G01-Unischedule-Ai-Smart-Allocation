@@ -4,10 +4,11 @@ const { createCandidateRouter } = require('./routes/candidates');
 const { createResultRouter } = require('./routes/results');
 const { createScenarioRouter } = require('./routes/scenarios');
 const { createAnalyticsRouter } = require('./routes/analytics');
+const { createReferenceRouter } = require('./routes/reference-sessions');
 const { traceId } = require('./middleware/trace-id');
 const { notFound, errorHandler } = require('./middleware/error-handler');
 
-function createApp({ clients, searchOptions, validationClient, validationOptions, runStore } = {}) {
+function createApp({ clients, searchOptions, validationClient, validationOptions, runStore, referenceClient } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(traceId);
@@ -23,6 +24,7 @@ function createApp({ clients, searchOptions, validationClient, validationOptions
   app.use(createCandidateRouter({ clients, searchOptions, validationClient, validationOptions, runStore }));
   app.use(createResultRouter({ runStore }));
   app.use(createAnalyticsRouter({ runStore }));
+  app.use(createReferenceRouter({ referenceClient }));
   app.use(notFound);
   app.use(errorHandler);
   return app;

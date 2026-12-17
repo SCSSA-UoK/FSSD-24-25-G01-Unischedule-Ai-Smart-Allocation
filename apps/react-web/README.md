@@ -44,7 +44,7 @@ Facilities remains the existing reference directory with browser-session registr
 - `src/pages/DegreeTimetables`: `/degree-timetables`, weekly/list views and provisional programme/module classification.
 - `src/pages/Simulations`: `/simulations`, scenario creation, moves, undo, preview and conflict reports.
 - `src/pages/Facilities`: `/facilities`, directory, forms, details and reference-data warnings.
-- `src/pages/Allocation`: `/allocation`, `/allocation/compare`, `/allocation/analytics`; existing feature-owned components, validators and CSS Modules.
+- `src/pages/Allocation`: `/allocation`, `/allocation/compare`, `/allocation/analytics`, `/allocation/results` and `/allocation/results/:runId`; feature-owned components, validators and CSS Modules. The home dashboard includes its Allocation overview and navigation.
 - `src/components/SessionCard.tsx`: reusable lecturer and room session display using a typed `session` prop.
 - `src/types`, `src/lib`, `src/styles`: shared data types, directory adapter and original CSS.
 - `server`: independent browser-facing API gateway and production static server.
@@ -60,6 +60,10 @@ Copy `.env.example` within this folder. `PLATFORM_API_URL`, `ALLOCATION_API_URL`
 Allocation preserves its original operation allowlist, ID/query validation, local HTTP or HTTPS origin restriction, 100 KiB request and 16 MiB response bounds, JSON checks, 1?30 second whole-request deadline, redirect rejection, trace/storage headers and safe stored-result link rewriting. It does not forward browser credentials to Allocation: the shared authenticated gateway contract remains unimplemented, as before migration. Platform preserves authorization and cookies for its existing security handling. This migration adds no login or approval bypass.
 
 Allocation uses its configured data source, with fixture mode as the existing service default. The browser never fabricates results. Analytics requires the Allocation service's separately configured persistence. Live Allocation integration still depends on the contracts documented in `services/allocation-service/LIVE-INTEGRATION.md`. Service failures remain visible per page without blocking unrelated services.
+
+The Allocation page separately shows **Imported Platform records**, obtained through the allowlisted read-only `/allocation/api/reference-sessions` route. Start Platform and Allocation to view existing imported sessions. Configure the reference origin and optional service token in the Allocation process, as described in [the connection guide](../../services/allocation-service/LIVE-INTEGRATION.md#imported-reference-records). These historical weekly records display source provenance and missing requirements; they do not become live search scenarios. Counts come from Platform. Unknown requirements stay unknown, and room search for imported records remains unavailable until verified requirements and room data exist.
+
+The home dashboard reads Allocation's scenario catalogue and seven UTC dates of recorded analytics independently. Each panel has its own loading, retry and unavailable states; a failed service never becomes a zero count. Platform directory, reference sessions and totals can also fail independently. Saved search links open `/allocation/results/:runId`, a readable historical record of moves, costs, reasons or errors. `/allocation/results` accepts an explicit run ID because no history-list API exists. Reading a saved assessment does not renew its validity or apply its moves.
 
 ## Production deployment
 
@@ -81,6 +85,8 @@ npm.cmd run test:e2e --prefix apps/react-web
 ```
 
 Browser tests use installed Chrome, build the production app on 3300 and own a real fixture-backed Allocation server on 4301. Those ports must be free. Set `PLAYWRIGHT_CHANNEL=chromium` after installing Playwright Chromium if Chrome is unavailable. Existing Allocation tests were retained, including cancellation, source-mode consistency, evidence expiry, ranking, comparison, analytics errors and bounded request streaming. Explicitly intercepted contracts are test data only, not live integration claims.
+
+The browser-test backend uses its own loopback Platform reference peer with an empty catalogue. Imported-record UI cases intercept illustrative rows explicitly. These tests do not read private Atlas data or depend on the developer's running Platform service.
 
 To also run the real imported Platform filters and simulation lifecycle checks:
 

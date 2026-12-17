@@ -85,10 +85,10 @@ function contractRunStore() {
 
 test('draft OpenAPI identifies the implemented routes without claiming a live Platform peer', () => {
   assert.equal(contract.openapi, '3.1.0');
-  assert.equal(contract.info.version, '0.10.0');
+  assert.equal(contract.info.version, '0.11.0');
   assert.equal(contract.servers[0].url, 'http://localhost:4001');
   assert.deepEqual(Object.keys(contract.paths).sort(), [
-    '/allocation/analytics', '/allocation/candidates', '/allocation/multi-step', '/allocation/results/{runId}', '/allocation/room-swaps',
+    '/allocation/analytics', '/allocation/candidates', '/allocation/multi-step', '/allocation/reference-sessions', '/allocation/results/{runId}', '/allocation/room-swaps',
     '/allocation/scenarios', '/allocation/scenarios/{scenarioId}',
     '/allocation/score', '/allocation/validate', '/health',
   ]);
@@ -100,6 +100,7 @@ test('draft OpenAPI identifies the implemented routes without claiming a live Pl
   assert.equal(contract.paths['/allocation/validate'].post['x-peer-contract-status'], 'proposed');
   assert.equal(contract.paths['/allocation/results/{runId}'].get['x-implementation-status'], 'implemented');
   assert.equal(contract.paths['/allocation/scenarios'].get['x-implementation-status'], 'implemented');
+  assert.equal(contract.paths['/allocation/reference-sessions'].get['x-implementation-status'], 'implemented');
   assert.equal(contract.paths['/allocation/scenarios/{scenarioId}'].get['x-implementation-status'], 'implemented');
   for (const route of ['/allocation/candidates', '/allocation/room-swaps', '/allocation/score']) {
     const responses = contract.paths[route].post.responses;
@@ -122,6 +123,47 @@ test('every internal reference resolves, including shared error and trace header
     status: 'ok', service: 'allocation-service',
   });
   assert.deepEqual(contract.components.schemas.Error.required, ['code', 'message', 'traceId']);
+});
+
+test('reference catalogue contract matches projected imported records without search or persistence authority', async () => {
+  const operation = contract.paths['/allocation/reference-sessions'].get;
+  const catalogSchema = resolveReference(operation.responses['200'].content['application/json'].schema.$ref);
+  const sessionSchema = resolveReference(catalogSchema.properties.sessions.items.$ref);
+  const referenceClient = {
+    async getReferenceData() {
+      return {
+        status: { lecturers: 3, referenceSessions: 1, courseAssociations: 2, officialTimetable: false },
+        sessions: [{
+          id: 'reference-contract-001', moduleCodes: ['TEST1001'], dayOfWeek: 'MONDAY',
+          startTime: '09:00', endTime: '10:00', roomCode: 'A7 308',
+          simulationOnly: true, facultyAuthorizedForLiveUse: false,
+          sourceFile: 'C:\\private\\reference-test.json', sourceRevision: 'source-test-1',
+          reportedLecturerNames: ['Private test name'], sourceNotes: 'Private free text',
+        }],
+      };
+    },
+  };
+  const runStore = { async save() { assert.fail('Reading reference records must not store a run.'); } };
+  const response = await httpRequest(createApp({ referenceClient, runStore }))
+    .get('/allocation/reference-sessions').expect(200);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.ok(response.headers['x-request-id']);
+  checkObjectFields(response.body, catalogSchema);
+  checkObjectFields(response.body.counts, catalogSchema.properties.counts);
+  assert.equal(response.body.source, catalogSchema.properties.source.const);
+  assert.equal(response.body.purpose, catalogSchema.properties.purpose.const);
+  const session = response.body.sessions[0];
+  checkObjectFields(session, sessionSchema);
+  checkObjectFields(session.readiness, sessionSchema.properties.readiness);
+  assert.equal(session.readiness.canSearch, sessionSchema.properties.readiness.properties.canSearch.const);
+  assert.ok(session.readiness.missing.length > 0);
+  session.readiness.missing.forEach((item) => checkObjectFields(item, sessionSchema.properties.readiness.properties.missing.items));
+  assert.equal(session.sourceFile, 'reference-test.json');
+  assert.equal(session.roomCode, 'A7 308');
+  assert.equal(session.studentGroupsVerified, null);
+  assert.equal(session.facultyAuthorizedForLiveUse, false);
+  assert.ok(!JSON.stringify(response.body).includes('Private'));
+  assert.ok(!('mode' in response.body) && !('scenarioRevision' in session));
 });
 
 test('documented candidate request shape and bounds match the local input boundary', () => {

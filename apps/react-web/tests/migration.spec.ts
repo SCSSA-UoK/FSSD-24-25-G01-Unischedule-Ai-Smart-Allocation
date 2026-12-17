@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const routes = ["/", "/degree-timetables", "/facilities", "/simulations", "/allocation", "/allocation/compare", "/allocation/analytics"];
+const routes = ["/", "/degree-timetables", "/facilities", "/simulations", "/allocation", "/allocation/compare", "/allocation/analytics", "/allocation/results"];
 for (const route of routes) {
   test(`direct navigation and refresh render ${route}`, async ({ page }) => {
     const errors: string[] = [];
@@ -51,4 +51,41 @@ test("a failed Platform request leaves navigation and Facilities usable", async 
   await page.getByRole("link", { name: "Facilities", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Find the right space." })).toBeVisible();
   await expect(page.getByRole("button", { name: /View details for/ })).toHaveCount(15);
+});
+
+test("failed reference totals preserve a usable lecturer directory and can be retried", async ({ page }) => {
+  let failTotals = true;
+  const lecturer = { id: "dashboard-test-lecturer", displayName: "Dashboard test lecturer" };
+  await page.route("**/platform-api/**", (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/reference-data/status")) return failTotals
+      ? route.fulfill({ status: 503, json: { message: "Totals unavailable for this test" } })
+      : route.fulfill({ json: { lecturers: 1, referenceSessions: 0, courseAssociations: 0 } });
+    if (pathname.endsWith("/timetable")) return route.fulfill({ json: { lecturer, sessions: [] } });
+    return route.fulfill({ json: pathname.endsWith("/lecturers") ? [lecturer] : [] });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Reference totals could not be loaded.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: lecturer.displayName, exact: true })).toBeVisible();
+  await expect(page.locator(".stats").getByText("—", { exact: true })).toHaveCount(3);
+  failTotals = false;
+  await page.getByRole("button", { name: "Retry timetable data", exact: true }).click();
+  await expect(page.locator(".stats").getByText("1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Reference totals could not be loaded.", { exact: true })).toHaveCount(0);
+});
+
+test("a failed room lookup reports the failure without claiming an empty schedule", async ({ page }) => {
+  await page.route("**/platform-api/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/reference-sessions") && url.search) {
+      return route.fulfill({ status: 503, json: { message: "Room lookup unavailable for this test" } });
+    }
+    return route.fulfill({ json: url.pathname.endsWith("/status")
+      ? { lecturers: 0, referenceSessions: 0, courseAssociations: 0 } : [] });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Room & day lookup", exact: true }).click();
+  await page.getByRole("button", { name: "Find sessions", exact: true }).click();
+  await expect(page.locator(".room-panel .error")).toBeVisible();
+  await expect(page.getByText("No recorded sessions found.", { exact: true })).toHaveCount(0);
 });

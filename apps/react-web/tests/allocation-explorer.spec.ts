@@ -70,6 +70,14 @@ test('the explorer reads fixture requirements and submits a real direct search t
   await expect(candidate.getByText('S007', { exact: true }).first()).toBeVisible();
 });
 
+test('an empty live scenario catalogue explains why room search is unavailable', async ({ page }) => {
+  await page.route('**/allocation/api/scenarios', route => route.fulfill({ json: { mode: 'live', scenarios: [] } }));
+  await page.goto('/allocation');
+  await expect(page.getByText(/No allocation scenarios are available from the configured source/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Find rooms', exact: true })).toBeDisabled();
+  await expect(page.getByLabel('Affected session', { exact: true })).toBeDisabled();
+});
+
 test('a real relocation search displays both moves and the original room checks', async ({ page }) => {
   await openExplorer(page);
   await selectScenario(page, 'scenario-relocation-001');
