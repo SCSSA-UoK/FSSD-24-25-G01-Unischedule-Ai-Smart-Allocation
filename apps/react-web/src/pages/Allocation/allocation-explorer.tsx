@@ -8,6 +8,7 @@ import { AllocationApiError, findRooms, getScenario, getScenarios } from "./_lib
 import type { DataMode, RoomCandidate, ScenarioChoice, ScenarioDetails, SearchResult } from "./_lib/types";
 import { saveComparisonDraft } from "./_lib/comparison-transfer";
 import ImportedRecords from "./imported-records";
+import ConnectionHelp from "./connection-help";
 import styles from "./allocation.module.css";
 
 const localTime = (value: string) => new Intl.DateTimeFormat("en-GB", {
@@ -16,13 +17,14 @@ const localTime = (value: string) => new Intl.DateTimeFormat("en-GB", {
 
 function errorFor(error: unknown) {
   return error instanceof AllocationApiError ? error
-    : new AllocationApiError("The allocation service could not be reached. Please try again.");
+    : new AllocationApiError("The allocation service could not be reached. Please try again.", "ALLOCATION_UNAVAILABLE");
 }
 
-function ErrorNotice({ error }: { error: AllocationApiError }) {
+function ErrorNotice({ error, context = "scenarios" }: { error: AllocationApiError; context?: "scenarios" | "search" }) {
   return <div className={styles.error} role="alert">
     <strong>Request could not be completed</strong><p>{error.message}</p>
     {error.traceId && <small>Reference: <code>{error.traceId}</code></small>}
+    <ConnectionHelp error={error} context={context} />
   </div>;
 }
 
@@ -69,22 +71,30 @@ export default function AllocationExplorer() {
   const activeSearch = useRef<AbortController | null>(null);
   const searchVersion = useRef(0);
   const inFlight = useRef(false);
+  const selected = scenario?.sessions.find((session) => session.sessionId === sessionId);
+  const catalogReady = !catalogLoading && !catalogError && !!catalogMode && catalog.length > 0;
+  const searchReady = catalogReady && !scenarioLoading && !scenarioError && !!selected
+    && scenario?.scenarioId === scenarioId && scenario.mode === catalogMode;
 
   useEffect(() => {
     const controller = new AbortController();
-    setCatalogLoading(true); setCatalogError(null); setCatalogMode(null); setScenario(null); clearSearch();
+    setCatalogLoading(true); setCatalogError(null); setCatalogMode(null); setCatalog([]); setScenarioId("");
+    setScenario(null); setScenarioError(null); setScenarioLoading(false); setSessionId(""); clearSearch();
     getScenarios(controller.signal).then(({ mode, scenarios: items }) => {
       if (controller.signal.aborted) return;
       setCatalog(items);
       setCatalogMode(mode);
-      setScenarioId((current) => items.some((item) => item.scenarioId === current) ? current : items[0]?.scenarioId ?? "");
+      setScenarioId(items[0]?.scenarioId ?? "");
     }).catch((error) => { if (!controller.signal.aborted) setCatalogError(errorFor(error)); })
       .finally(() => { if (!controller.signal.aborted) setCatalogLoading(false); });
     return () => controller.abort();
   }, [catalogAttempt]);
 
   useEffect(() => {
-    if (!scenarioId || !catalogMode) return;
+    if (!scenarioId || !catalogMode) {
+      setScenario(null); setScenarioLoading(false); setScenarioError(null); setSessionId("");
+      return;
+    }
     const controller = new AbortController();
     setScenarioLoading(true); setScenarioError(null); setScenario(null); setSessionId("");
     getScenario(scenarioId, controller.signal).then((details) => {
@@ -108,13 +118,13 @@ export default function AllocationExplorer() {
 
   function reloadScenario() {
     clearSearch();
-    if (scenarioError?.code === "SOURCE_MODE_CHANGED") setCatalogAttempt((value) => value + 1);
+    if (catalogError || !catalogMode || !scenarioId || scenarioError?.code === "SOURCE_MODE_CHANGED") setCatalogAttempt((value) => value + 1);
     else setScenarioAttempt((value) => value + 1);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || !scenario || scenarioLoading) return;
+    if (inFlight.current || !searchReady || !scenario) return;
     const limit = Number(maxCandidates);
     const timeout = Number(timeoutMs);
     if (!sessionId || !Number.isInteger(limit) || limit < 1 || limit > 50 || !Number.isInteger(timeout) || timeout < 1 || timeout > 10000) {
@@ -138,10 +148,8 @@ export default function AllocationExplorer() {
     }
   }
 
-  const selected = scenario?.sessions.find((session) => session.sessionId === sessionId);
-
   function compareOptions() {
-    if (!result || !scenario) return;
+    if (!result || !scenario || !searchReady) return;
     try {
       saveComparisonDraft({
         scenarioId: result.data.scenarioId, scenarioRevision: result.data.scenarioRevision,
@@ -154,6 +162,17 @@ export default function AllocationExplorer() {
     }
   }
 
+  const waitingForInputs = catalogLoading || scenarioLoading;
+  const inputFailure = !!catalogError || !!scenarioError;
+  const resultsHeading = inputFailure ? "Search unavailable" : waitingForInputs ? "Loading search inputs"
+    : !catalog.length ? "No scenarios to search" : !searchReady ? "Select search inputs"
+      : cancelled ? "Search cancelled" : "Ready when you are";
+  const resultsDescription = inputFailure ? "Scenario data or session requirements could not be loaded. Use the retry controls to restore the connection before searching."
+    : waitingForInputs ? "Waiting for the scenario source and session requirements before a search can start."
+      : !catalog.length ? "The connected source has not published any allocation scenarios. Imported weekly records remain reference only."
+        : !searchReady ? "Select an available scenario and session to load the requirements."
+          : cancelled ? "No results from the cancelled request will be shown." : "Choose a scenario, review its requirements and find room proposals.";
+
   return <div className={styles.shell}>
     <header className={styles.header}>
       <Link to="/" className={styles.brand}><span className={styles.brandIcon}><Building2 size={23} aria-hidden="true" /></span><span>UniSchedule <b>AI</b><small>Room allocation</small></span></Link>
@@ -162,7 +181,7 @@ export default function AllocationExplorer() {
     <main>
       <section className={styles.hero}>
         <div><p className={styles.eyebrow}>ROOMS &amp; RECOVERY</p><h1>Allocation explorer</h1><p>Find a suitable room and compare bounded recovery proposals.</p></div>
-        <div><p className={styles.help}>Scenario search mode</p><span className={styles.fixtureBadge}><span />{catalogLoading || !catalogMode ? "Data source pending" : catalogMode === "live" ? "Live service data" : "Fixture data"}</span></div>
+        <div><p className={styles.help}>Scenario search mode</p><span className={styles.fixtureBadge}><span />{catalogError ? "Connection unavailable" : catalogLoading ? "Data source pending" : catalogMode === "live" ? "Live service data" : catalogMode === "fixture" ? "Fixture data" : "Connection unavailable"}</span></div>
       </section>
       <ImportedRecords />
       <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>{catalogMode === "fixture" ? "These are fictional scenarios. " : catalogMode === "live" ? "Scenario and room facts come from the configured services. " : "The scenario data source has not been confirmed. "}Proposals are pending Platform validation and do not change timetable bookings.</p></div>
@@ -173,30 +192,30 @@ export default function AllocationExplorer() {
           {catalogError && <><ErrorNotice error={catalogError} /><button className={styles.secondary} onClick={() => setCatalogAttempt((value) => value + 1)}>Retry loading scenarios</button></>}
           {!catalogLoading && !catalogError && catalog.length === 0 && <p role="status" className={styles.help}>No allocation scenarios are available from the configured source. Imported weekly records need complete requirements before they can become search scenarios.</p>}
           <form onSubmit={submit}>
-            <fieldset disabled={busy || catalogLoading}>
+            <fieldset disabled={busy || !catalogReady}>
               <label htmlFor="allocation-scenario">Scenario</label>
               <select id="allocation-scenario" value={scenarioId} onChange={(event) => { clearSearch(); setScenarioId(event.target.value); }} required>
                 <option value="" disabled>{catalogLoading ? "Loading scenarios…" : "Select a scenario"}</option>
                 {catalog.map((item) => <option key={item.scenarioId} value={item.scenarioId}>{item.name}</option>)}
               </select>
               <label htmlFor="allocation-session">Affected session</label>
-              <select id="allocation-session" value={sessionId} disabled={!scenario || scenarioLoading} onChange={(event) => { clearSearch(); setSessionId(event.target.value); }} required>
+              <select id="allocation-session" value={sessionId} disabled={!scenario || scenarioLoading || !!scenarioError} onChange={(event) => { clearSearch(); setSessionId(event.target.value); }} required>
                 <option value="" disabled>{scenarioLoading ? "Loading sessions…" : "Select a session"}</option>
                 {scenario?.sessions.map((session) => <option key={session.sessionId} value={session.sessionId}>{session.sessionId} · {session.registeredStudents} students</option>)}
               </select>
               <label htmlFor="allocation-kind">Search type</label>
-              <select id="allocation-kind" value={kind} onChange={(event) => { clearSearch(); const next = event.target.value as "direct" | "swap" | "multi"; setKind(next); setAllowance(next === "multi" ? 2 : next === "swap" ? 1 : 0); }}>
+              <select id="allocation-kind" value={kind} disabled={!searchReady} onChange={(event) => { clearSearch(); const next = event.target.value as "direct" | "swap" | "multi"; setKind(next); setAllowance(next === "multi" ? 2 : next === "swap" ? 1 : 0); }}>
                 <option value="direct">Direct room</option><option value="swap">One lecture relocation or swap</option><option value="multi">Bounded search (up to two other lectures)</option>
               </select>
-              {kind !== "direct" && <><label htmlFor="allocation-allowance">Other lectures allowed</label><select id="allocation-allowance" value={allowance} onChange={(event) => { clearSearch(); setAllowance(Number(event.target.value)); }}>
+              {kind !== "direct" && <><label htmlFor="allocation-allowance">Other lectures allowed</label><select id="allocation-allowance" value={allowance} disabled={!searchReady} onChange={(event) => { clearSearch(); setAllowance(Number(event.target.value)); }}>
                 <option value={0}>0 — keep other lectures in place</option><option value={1}>1 — allow one lecture to move</option>{kind === "multi" && <option value={2}>2 — allow two lectures to move</option>}
               </select></>}
               <p className={styles.help}>Every lecture keeps its original start and end time.</p>
               <details className={styles.limits}><summary>Search limits</summary><div className={styles.limitFields}>
-                <label htmlFor="allocation-limit">Max candidates<input id="allocation-limit" type="number" min={1} max={50} step={1} value={maxCandidates} onChange={(event) => { clearSearch(); setMaxCandidates(event.target.value); }} required /></label>
-                <label htmlFor="allocation-timeout">Search timeout (ms)<input id="allocation-timeout" type="number" min={1} max={10000} step={1} value={timeoutMs} onChange={(event) => { clearSearch(); setTimeoutMs(event.target.value); }} required /></label>
+                <label htmlFor="allocation-limit">Max candidates<input id="allocation-limit" type="number" min={1} max={50} step={1} value={maxCandidates} disabled={!searchReady} onChange={(event) => { clearSearch(); setMaxCandidates(event.target.value); }} required /></label>
+                <label htmlFor="allocation-timeout">Search timeout (ms)<input id="allocation-timeout" type="number" min={1} max={10000} step={1} value={timeoutMs} disabled={!searchReady} onChange={(event) => { clearSearch(); setTimeoutMs(event.target.value); }} required /></label>
               </div></details>
-              <button className={styles.primary} disabled={!selected || scenarioLoading || !!catalogError} type="submit">
+              <button className={styles.primary} disabled={!searchReady} type="submit">
                 {busy ? <><LoaderCircle className={styles.spin} size={17} aria-hidden="true" /> Searching…</> : <><Search size={17} aria-hidden="true" /> Find rooms</>}
               </button>
             </fieldset>
@@ -208,7 +227,7 @@ export default function AllocationExplorer() {
         <div className={styles.content}>
           <section className={styles.requirements} aria-labelledby="requirements-heading" aria-busy={scenarioLoading}>
             <div className={styles.sectionHeading}><h2 id="requirements-heading">Session requirements</h2>{selected && <span className={styles.sessionTag}>{selected.sessionId}</span>}</div>
-            {scenarioLoading ? <p role="status" className={styles.muted}>Loading session requirements…</p> : selected ? <>
+            {waitingForInputs ? <p role="status" className={styles.muted}>Loading session requirements…</p> : inputFailure ? <p className={styles.muted}>Session requirements are unavailable until the scenario source loads successfully.</p> : selected ? <>
               <div className={styles.requirementHighlights}><div><Users size={19} aria-hidden="true" /><strong>{selected.registeredStudents}</strong><span>students</span></div><div><Building2 size={19} aria-hidden="true" /><strong>{selected.roomId ?? "Unassigned"}</strong><span>current room</span></div></div>
               <dl className={styles.facts}>
                 <div><dt><Clock3 size={14} aria-hidden="true" /> Original time</dt><dd>{localTime(selected.startAt)} to {localTime(selected.endAt)}<small>Asia/Colombo</small></dd></div>
@@ -221,9 +240,9 @@ export default function AllocationExplorer() {
 
           <section className={styles.results} role="region" aria-label="Search results" aria-live="polite" aria-busy={busy}>
             <div className={styles.sectionHeading}><h2>Search results</h2>{result && <span className={styles.count}>{result.data.candidates.length} option{result.data.candidates.length === 1 ? "" : "s"}</span>}</div>
-            {searchError && <><ErrorNotice error={searchError} /><button className={styles.secondary} onClick={reloadScenario}>Reload scenario</button></>}
+            {searchError && <><ErrorNotice error={searchError} context="search" /><button className={styles.secondary} onClick={reloadScenario}>Reload scenario</button></>}
             {busy && <div className={styles.empty} role="status"><LoaderCircle className={styles.spin} size={27} aria-hidden="true" /><h3>Searching rooms…</h3><p>Checking requirements, restrictions and overlapping sessions.</p></div>}
-            {!busy && !result && !searchError && <div className={styles.empty}><Search size={28} aria-hidden="true" /><h3>{cancelled ? "Search cancelled" : "Ready when you are"}</h3><p>{cancelled ? "No results from the cancelled request will be shown." : "Choose a scenario, review its requirements and find room proposals."}</p></div>}
+            {!busy && !result && !searchError && <div className={styles.empty}><Search size={28} aria-hidden="true" /><h3>{resultsHeading}</h3><p>{resultsDescription}</p></div>}
             {result && <>
               {result.data.truncated && <div className={styles.warning}><strong>Search incomplete</strong><p>Only a limited set of alternatives is shown because a result or time limit was reached. This does not prove that no solution exists.</p></div>}
               {!result.data.candidates.length && <div className={styles.empty}><Building2 size={28} aria-hidden="true" /><h3>{result.data.truncated ? "No options found in the checked search" : result.data.scope === "direct-only" ? "No suitable empty room found" : result.data.scope === "bounded-multi-step" ? "No plan found within the displacement limit" : "No single-displacement plan found"}</h3><p>{result.data.scope === "direct-only" ? "A relocation may still be possible. Try the relocation search to explore moving one other lecture." : "Review the move allowance and room rejection reasons below."}</p></div>}

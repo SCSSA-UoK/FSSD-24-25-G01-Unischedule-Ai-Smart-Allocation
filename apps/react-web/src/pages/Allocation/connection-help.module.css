@@ -1,0 +1,6 @@
+.help { margin-top: 12px; font-size: 12px; line-height: 1.7; }
+.help > p { margin: 0 0 8px; }
+.help details { border-top: 1px solid #e4d8d3; padding-top: 9px; }
+.help summary { color: #754d42; cursor: pointer; font-weight: 600; font-size: 12px; }
+.help details p { margin: 9px 0; }
+.help pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 1px solid #e5ded9; border-radius: 6px; padding: 10px; font-size: 11px; line-height: 1.8; margin: 10px 0 0; }

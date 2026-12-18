@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Database, RefreshCw } from "lucide-react";
 import { AllocationApiError } from "./_lib/client";
 import { getReferenceRecords, type PlatformReferenceRecords } from "./_lib/reference-records";
+import ConnectionHelp from "./connection-help";
 import styles from "./imported-records.module.css";
 
 const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
@@ -27,7 +28,7 @@ export default function ImportedRecords() {
       if (!controller.signal.aborted) setSnapshot(data);
     }).catch((reason) => {
       if (!controller.signal.aborted) setError(reason instanceof AllocationApiError ? reason
-        : new AllocationApiError("Imported Platform records could not be reached. Please try again."));
+        : new AllocationApiError("Imported Platform records could not be reached. Please try again.", "ALLOCATION_UNAVAILABLE"));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [attempt]);
@@ -51,7 +52,7 @@ export default function ImportedRecords() {
       {snapshot && <p>Retrieved <time dateTime={snapshot.fetchedAt} title={snapshot.fetchedAt}>{retrievedTime(snapshot.fetchedAt)}</time> · Asia/Colombo. Refresh reads Platform again.</p>}
     </div>
     {loading && <p className={styles.status} role="status">Loading imported Platform records…</p>}
-    {error && <div className={styles.error} role="status"><strong>Imported records unavailable</strong><p>{error.message}</p>{error.traceId && <small>Reference: <code>{error.traceId}</code></small>}</div>}
+    {error && <div className={styles.error} role="status"><strong>Imported records unavailable</strong><p>{error.message}</p>{error.traceId && <small>Reference: <code>{error.traceId}</code></small>}<ConnectionHelp error={error} context="reference" /></div>}
     {snapshot && <>
       <div className={styles.source}>
         <strong>Source: Platform reference API</strong><span>Purpose: reference only</span><span>Official timetable: {flag(snapshot.officialTimetable)}</span>

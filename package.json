@@ -1,0 +1,11 @@
+{
+  "name": "unischedule-local-tools",
+  "private": true,
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev:allocation": "node tools/start-allocation.cjs",
+    "check:allocation": "node tools/check-allocation.cjs",
+    "test:allocation-tools": "node --test tools/tests/*.test.cjs",
+    "test:allocation-startup": "node --test tools/tests/start-allocation.integration.cjs"
+  }
+}

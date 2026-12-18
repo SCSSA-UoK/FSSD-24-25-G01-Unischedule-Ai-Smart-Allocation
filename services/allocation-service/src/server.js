@@ -33,9 +33,13 @@ async function startServer({ env = process.env, envFile } = {}) {
     }
     process.exitCode = 1;
     if (runStore) await runStore.close().catch(() => {});
+    if (process.connected) process.disconnect();
   });
 
+  let shuttingDown = false;
   function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
     server.close(async (error) => {
       if (error) {
         console.error('Allocation service could not close cleanly.');
@@ -47,11 +51,15 @@ async function startServer({ env = process.env, envFile } = {}) {
           process.exitCode = 1;
         }
       }
+      if (process.connected) process.disconnect();
     });
   }
 
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
+  if (process.connected) process.on('message', message => {
+    if (message?.type === 'unischedule:stop') shutdown();
+  });
   return server;
 }
 

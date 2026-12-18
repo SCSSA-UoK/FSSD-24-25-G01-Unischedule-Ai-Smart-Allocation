@@ -19,6 +19,8 @@ The allocation-owned module provides search, scoring, copied previews, optional 
 
 ## Start locally
 
+For a teammate starting from a checkout, use the [checked startup and connection instructions](../../docs/allocation-setup.md). The screenshot combination of a missing reference route and unavailable scenario service requires updating/restarting the frontend gateway and starting the matching Allocation backend; Platform data is a separate optional connection.
+
 Use Node.js 22 or later. From the repository root, install and start the allocation service:
 
 ```powershell
