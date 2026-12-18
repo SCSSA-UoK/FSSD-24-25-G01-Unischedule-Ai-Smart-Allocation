@@ -9,14 +9,14 @@ function loadConfig({ env = process.env, envFile = ROOT_ENV_PATH } = {}) {
     throw new Error('Unable to read root environment file.');
   }
 
-  const uri = env.MONGODB_URI;
+  const uri = env.FACILITIES_MONGODB_URI ?? env.MONGODB_URI;
   try {
     const parsed = new URL(uri);
     if (!['mongodb:', 'mongodb+srv:'].includes(parsed.protocol) || !parsed.hostname) {
       throw new Error();
     }
   } catch {
-    throw new Error('MONGODB_URI must be a valid mongodb:// or mongodb+srv:// connection string.');
+    throw new Error('FACILITIES_MONGODB_URI must be a valid mongodb:// or mongodb+srv:// connection string.');
   }
 
   const dbName = env.FACILITIES_DB;
