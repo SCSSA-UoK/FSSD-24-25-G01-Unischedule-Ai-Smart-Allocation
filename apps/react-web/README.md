@@ -4,11 +4,13 @@ React 19 + Vite + TypeScript + React Router, with the original page styles and f
 
 ## Install and run
 
+For a checked, one-command Allocation demonstration and troubleshooting, use [Run Allocation on your computer](../../docs/allocation-setup.md). The demo starts the frontend, gateway and Allocation together without requiring MongoDB or Platform.
+
 From the repository root, in PowerShell:
 
 ```powershell
 npm.cmd ci --prefix apps/react-web
-Copy-Item apps/react-web/.env.example apps/react-web/.env
+if (-not (Test-Path apps/react-web/.env)) { Copy-Item apps/react-web/.env.example apps/react-web/.env }
 npm.cmd run dev --prefix apps/react-web
 ```
 
@@ -22,7 +24,7 @@ cd services/platform-service
 mvn.cmd spring-boot:run
 ```
 
-Use installed Maven: the repository?s `mvnw` and `mvnw.cmd` wrapper files are empty. The Platform service reads the repository root `.env`; configure `MONGODB_URI` and optionally `PLATFORM_DB` there. It runs on **8081**. To use local MongoDB, run `docker compose up -d mongodb` from the repository root. Reference timetable pages need already imported reference data; the migration never inserts invented timetable records.
+Use installed Maven: the repository's Windows `mvnw.cmd` wrapper file is empty. The Platform service reads the repository root `.env`; configure `MONGODB_URI` and optionally `PLATFORM_DB` there. It runs on **8081**. To use local MongoDB, run `docker compose up -d mongodb` from the repository root. Reference timetable pages need already imported reference data; the migration never inserts invented timetable records.
 
 ```powershell
 # Allocation explorer, comparison and analytics.

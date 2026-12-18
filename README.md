@@ -5,6 +5,8 @@
 
 **University Group Project | Microservice Architecture | Agentic AI | Spring Boot | MongoDB**
 
+For the Allocation module, follow [Run Allocation on your computer](docs/allocation-setup.md). After installing the Allocation and React frontend dependencies listed there, `npm run dev:allocation -- --demo` starts the checked demonstration stack without MongoDB or Java. `npm run check:allocation` diagnoses the required and optional connections.
+
 ## 1. Project Overview
 
 UniSchedule AI is an intelligent university timetable recovery and campus resource management platform developed using a microservice architecture.
