@@ -2,24 +2,15 @@
 
 The structure is prepared but the application code is intentionally not implemented yet.
 
+- `apps/react-web/README.md`
+- `apps/react-web/src/App.tsx`
+- `apps/react-web/src/pages/`
+- `apps/react-web/src/components/SessionCard.tsx`
+- `apps/react-web/server/`
+- `apps/react-web/tests/`
 - `.env.example`
 - `.gitignore`
 - `README.md`
-- `apps/web/README.md`
-- `apps/web/public/.gitkeep`
-- `apps/web/src/app/(auth)/login/.gitkeep`
-- `apps/web/src/app/(dashboard)/ai-investigations/.gitkeep`
-- `apps/web/src/app/(dashboard)/allocation/.gitkeep`
-- `apps/web/src/app/(dashboard)/facilities/.gitkeep`
-- `apps/web/src/app/(dashboard)/imports/.gitkeep`
-- `apps/web/src/app/(dashboard)/operations/.gitkeep`
-- `apps/web/src/app/(dashboard)/scenarios/.gitkeep`
-- `apps/web/src/app/(dashboard)/timetable/.gitkeep`
-- `apps/web/src/components/layout/.gitkeep`
-- `apps/web/src/components/ui/.gitkeep`
-- `apps/web/src/lib/api/.gitkeep`
-- `apps/web/src/lib/auth/.gitkeep`
-- `apps/web/src/types/.gitkeep`
 - `contracts/openapi/README.md`
 - `data/private-faculty/.gitkeep`
 - `docker-compose.yml`

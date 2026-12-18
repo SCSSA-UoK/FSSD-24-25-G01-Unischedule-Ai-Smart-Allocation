@@ -1,0 +1,227 @@
+name: UniSchedule CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # Identify the components changed in a pull request or push.
+  changes:
+    name: Detect changed services
+    runs-on: ubuntu-latest
+    outputs:
+      shared: ${{ steps.filter.outputs.shared }}
+      platform: ${{ steps.filter.outputs.platform }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      allocation: ${{ steps.filter.outputs.allocation }}
+      facilities: ${{ steps.filter.outputs.facilities }}
+      operations: ${{ steps.filter.outputs.operations }}
+      facilities_present: ${{ steps.present.outputs.facilities }}
+      operations_present: ${{ steps.present.outputs.operations }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Find changed files
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            shared:
+              - 'contracts/shared/**'
+              - 'contracts/common/**'
+              - '.env.example'
+              - 'docker-compose.yml'
+              - '.github/workflows/**'
+            platform:
+              - 'services/platform-service/**'
+              - 'contracts/openapi/platform*'
+              - 'contracts/openapi/timetable*'
+            frontend:
+              - 'apps/react-web/**'
+            allocation:
+              - 'services/allocation-service/**'
+              - 'contracts/openapi/allocation*'
+            facilities:
+              - 'services/facilities-service/**'
+              - 'contracts/openapi/facilities*'
+            operations:
+              - 'services/operations-service/**'
+              - 'contracts/openapi/operations*'
+      - name: Check which optional services exist
+        id: present
+        run: |
+          if [[ -f services/facilities-service/package.json ]]; then
+            echo 'facilities=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'facilities=false' >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -f services/operations-service/package.json ]]; then
+            echo 'operations=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'operations=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  platform:
+    name: Spring Boot Tests
+    needs: changes
+    if: ${{ needs.changes.outputs.platform == 'true' || needs.changes.outputs.shared == 'true' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/platform-service
+    # Use temporary CI MongoDB, never MongoDB Atlas secrets.
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })' --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/platform-service/pom.xml
+      - name: Build and test Spring Boot
+        run: mvn -B verify
+
+  frontend:
+    name: React Frontend Checks
+    needs: changes
+    if: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.shared == 'true' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/react-web
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/react-web/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Frontend unit tests
+        run: npm test
+      - name: Build React
+        run: npm run build
+      - name: Install Allocation browser-test dependencies
+        run: npm ci --prefix ../../services/allocation-service
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Desktop and mobile browser tests
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
+        run: npm run test:e2e
+
+  allocation:
+    name: Allocation Tests
+    needs: changes
+    if: ${{ needs.changes.outputs.allocation == 'true' || needs.changes.outputs.shared == 'true' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/allocation-service
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/allocation-service/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+
+  facilities:
+    name: Facilities Tests
+    needs: changes
+    # A newly added service must include a package.json and runnable tests.
+    if: ${{ needs.changes.outputs.facilities == 'true' || (needs.changes.outputs.facilities_present == 'true' && (needs.changes.outputs.shared == 'true' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main')) }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/facilities-service
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/facilities-service/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+
+  operations:
+    name: Operations Tests
+    needs: changes
+    if: ${{ needs.changes.outputs.operations == 'true' || (needs.changes.outputs.operations_present == 'true' && (needs.changes.outputs.shared == 'true' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.base_ref == 'main')) }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/operations-service
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/operations-service/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+
+  ci-status:
+    name: CI Status
+    needs: [changes, platform, frontend, allocation, facilities, operations]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    env:
+      CHANGES_RESULT: ${{ needs.changes.result }}
+      PLATFORM_RESULT: ${{ needs.platform.result }}
+      FRONTEND_RESULT: ${{ needs.frontend.result }}
+      ALLOCATION_RESULT: ${{ needs.allocation.result }}
+      FACILITIES_RESULT: ${{ needs.facilities.result }}
+      OPERATIONS_RESULT: ${{ needs.operations.result }}
+    steps:
+      - name: Confirm required jobs passed
+        run: |
+          for result in "$CHANGES_RESULT" "$PLATFORM_RESULT" "$FRONTEND_RESULT" \
+                        "$ALLOCATION_RESULT" "$FACILITIES_RESULT" "$OPERATIONS_RESULT"; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "CI job failed, was cancelled, or did not complete: $result"
+              exit 1
+            fi
+          done
+          # Change detection must actually succeed; skipped detection is not acceptable.
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo 'Change detection did not run successfully.'
+            exit 1
+          fi
+          echo 'All applicable service checks passed.'

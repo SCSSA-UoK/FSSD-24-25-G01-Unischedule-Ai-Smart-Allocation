@@ -2,7 +2,6 @@
 .env.*
 !.env.example
 node_modules/
-.next/
 dist/
 build/
 target/
@@ -19,3 +18,9 @@ data/private-faculty/*
 !data/private-faculty/.gitkeep
 # Never commit raw exports or uploaded data.
 data/uploads/
+
+# Local frontend reports may contain private imported timetable records.
+apps/react-web/test-results/
+apps/react-web/playwright-report/
+apps/react-web/artifacts/
+*.tsbuildinfo

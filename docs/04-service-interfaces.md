@@ -2,7 +2,7 @@
 
 These paths are **planned**, not implemented in this starter.
 
-## Spring Boot platform (Member 1, port 8080)
+## Spring Boot platform (Member 1, port 8081)
 
 - `POST /api/auth/login`: issue access token.
 - `GET /api/timetables`: list baseline timetable versions.
