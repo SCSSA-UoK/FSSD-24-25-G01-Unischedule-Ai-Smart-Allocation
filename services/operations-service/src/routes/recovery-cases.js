@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireRecoveryRole } = require('../middleware/auth');
 const {
   handleListRecoveryCases,
   handleGetRecoveryCase,
@@ -10,7 +11,7 @@ const recoveryCasesRouter = express.Router();
 
 recoveryCasesRouter.get('/operations/recovery-cases', handleListRecoveryCases);
 recoveryCasesRouter.get('/operations/cases/:caseId', handleGetRecoveryCase);
-recoveryCasesRouter.patch('/operations/cases/:caseId/priority', handleUpdateCasePriority);
-recoveryCasesRouter.post('/operations/cases/:caseId/sync-constraints', handleSyncCaseConstraints);
+recoveryCasesRouter.patch('/operations/cases/:caseId/priority', requireRecoveryRole, handleUpdateCasePriority);
+recoveryCasesRouter.post('/operations/cases/:caseId/sync-constraints', requireRecoveryRole, handleSyncCaseConstraints);
 
 module.exports = { recoveryCasesRouter };

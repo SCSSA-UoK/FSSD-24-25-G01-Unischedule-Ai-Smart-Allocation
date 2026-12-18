@@ -4,17 +4,15 @@ const {
   retryFailedNotification
 } = require('../services/notifications');
 
-function isAdminRequest(request) {
-  const role = String(request.header('x-user-role') || '').trim().toLowerCase();
+function isVerifiedAdmin(request) {
+  const role = request.auth?.role;
   return role === 'admin' || role === 'administrator';
 }
 
 async function handleListNotifications(request, response, next) {
   try {
-    const isAdmin = isAdminRequest(request);
-    const recipientId = isAdmin
-      ? request.query.recipientId || null
-      : request.header('x-user-id') || 'demo-reporter';
+    const isAdmin = isVerifiedAdmin(request);
+    const recipientId = isAdmin ? request.query.recipientId || null : request.auth.userId;
 
     const result = await listUserNotifications({
       recipientId,
@@ -32,8 +30,8 @@ async function handleListNotifications(request, response, next) {
 async function handleMarkNotificationRead(request, response, next) {
   try {
     const { notificationId } = request.params;
-    const isAdmin = isAdminRequest(request);
-    const recipientId = request.header('x-user-id') || 'demo-reporter';
+    const isAdmin = isVerifiedAdmin(request);
+    const recipientId = request.auth.userId;
 
     const updated = await markNotificationRead(notificationId, { recipientId, isAdmin });
     return response.status(200).json(updated);
@@ -45,7 +43,7 @@ async function handleMarkNotificationRead(request, response, next) {
 async function handleRetryNotification(request, response, next) {
   try {
     const { notificationId } = request.params;
-    const actorId = request.header('x-user-id') || 'demo-admin';
+    const actorId = request.auth.userId;
     const traceId = response.locals.traceId;
 
     const updated = await retryFailedNotification(notificationId, { actorId, traceId });

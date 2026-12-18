@@ -13,7 +13,7 @@ async function handleCreateDisruption(request, response, next) {
     }
 
     const idempotencyKey = request.header('idempotency-key') || null;
-    const actorId = request.header('x-user-id') || 'demo-reporter';
+    const actorId = request.auth?.userId || request.header('x-user-id') || 'demo-reporter';
     const traceId = response.locals.traceId;
 
     const result = await createDisruption(request.body, { idempotencyKey, actorId, traceId });

@@ -4,6 +4,11 @@ const request = require('supertest');
 const { createApp } = require('../app');
 const { storage } = require('../services/storage');
 const { canTransition, transitionCaseStatus } = require('../services/case-lifecycle');
+const { signAuthToken } = require('../middleware/auth');
+
+function bearerFor(userId, role) {
+  return `Bearer ${signAuthToken({ userId, role })}`;
+}
 
 async function seedDisruption(app, overrides = {}) {
   const payload = {
@@ -29,6 +34,8 @@ async function seedDisruption(app, overrides = {}) {
 
 test('operations service - Part 2 recovery cases suite', async (t) => {
   const app = createApp();
+  const operatorAuth = bearerFor('operator-01', 'operator');
+  const adminAuth = bearerFor('admin-01', 'admin');
 
   t.beforeEach(async () => {
     await storage.clear();
@@ -100,7 +107,7 @@ test('operations service - Part 2 recovery cases suite', async (t) => {
 
     const updated = await request(app)
       .patch(`/operations/cases/${created.caseId}/priority`)
-      .set('x-user-id', 'admin-01')
+      .set('Authorization', adminAuth)
       .send({
         priority: 'critical',
         reason: 'Exam week lecture cannot be missed.',
@@ -112,9 +119,9 @@ test('operations service - Part 2 recovery cases suite', async (t) => {
     assert.equal(updated.body.priorityReason, 'Exam week lecture cannot be missed.');
     assert.equal(updated.body.version, 2);
 
-    // Stale version must fail with 409.
     const conflict = await request(app)
       .patch(`/operations/cases/${created.caseId}/priority`)
+      .set('Authorization', operatorAuth)
       .send({
         priority: 'low',
         reason: 'Stale concurrent update attempt.',
@@ -135,6 +142,7 @@ test('operations service - Part 2 recovery cases suite', async (t) => {
 
     const res = await request(app)
       .patch(`/operations/cases/${created.caseId}/priority`)
+      .set('Authorization', operatorAuth)
       .send({ priority: 'urgent', reason: 'no' })
       .expect(400);
 
@@ -146,7 +154,7 @@ test('operations service - Part 2 recovery cases suite', async (t) => {
 
     const res = await request(app)
       .post(`/operations/cases/${created.caseId}/sync-constraints`)
-      .set('x-user-id', 'operator-01')
+      .set('Authorization', operatorAuth)
       .expect(200);
 
     assert.equal(res.body.constraintSyncStatus, 'synced');
@@ -164,6 +172,7 @@ test('operations service - Part 2 recovery cases suite', async (t) => {
 
     const res = await request(app)
       .post(`/operations/cases/${created.caseId}/sync-constraints`)
+      .set('Authorization', operatorAuth)
       .expect(503);
 
     assert.equal(res.body.code, 'CONSTRAINT_SYNC_FAILED');
@@ -179,13 +188,11 @@ test('operations service - Part 2 recovery cases suite', async (t) => {
 
     const created = await seedDisruption(app);
 
-    // Invalid jump must throw 409.
     await assert.rejects(
       () => transitionCaseStatus(created.caseId, { toStatus: 'applied', expectedVersion: 1 }),
       (err) => err.status === 409 && err.code === 'INVALID_STATE_TRANSITION'
     );
 
-    // Valid transition increments version and records audit.
     const investigating = await transitionCaseStatus(created.caseId, {
       toStatus: 'investigating',
       expectedVersion: 1,
@@ -194,7 +201,6 @@ test('operations service - Part 2 recovery cases suite', async (t) => {
     assert.equal(investigating.status, 'investigating');
     assert.equal(investigating.version, 2);
 
-    // Stale version fails with 409.
     await assert.rejects(
       () => transitionCaseStatus(created.caseId, { toStatus: 'awaiting_approval', expectedVersion: 1 }),
       (err) => err.status === 409 && err.code === 'VERSION_CONFLICT'

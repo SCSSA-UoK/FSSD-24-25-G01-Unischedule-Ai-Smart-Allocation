@@ -5,6 +5,11 @@ const { createApp } = require('../app');
 const { storage } = require('../services/storage');
 const { agentClient } = require('../clients/agent-client');
 const { platformClient } = require('../clients/platform-client');
+const { signAuthToken } = require('../middleware/auth');
+
+function bearerFor(userId, role) {
+  return `Bearer ${signAuthToken({ userId, role })}`;
+}
 
 async function seedAwaitingApprovalCase(app, overrides = {}) {
   const createRes = await request(app)
@@ -27,6 +32,7 @@ async function seedAwaitingApprovalCase(app, overrides = {}) {
 
   await request(app)
     .post(`/operations/cases/${caseId}/investigations`)
+    .set('Authorization', bearerFor('operator-01', 'operator'))
     .send({})
     .expect(202);
 
@@ -43,6 +49,7 @@ async function seedAwaitingApprovalCase(app, overrides = {}) {
 
 test('operations service - Part 4 admin decisions & platform apply suite', async (t) => {
   const app = createApp();
+  const adminAuth = bearerFor('admin-01', 'admin');
 
   t.beforeEach(async () => {
     await storage.clear();
@@ -50,21 +57,31 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
     platformClient.clearMockApplications();
   });
 
-  await t.test('blocks non-administrators from deciding or applying with 403', async () => {
+  await t.test('blocks unauthenticated requests (401) and non-admin JWT roles (403)', async () => {
     const { caseId, plan, scenarioRevision } = await seedAwaitingApprovalCase(app);
 
-    for (const role of ['', 'lecturer', 'agent', 'student']) {
-      const req = request(app)
+    const noToken = await request(app)
+      .post(`/operations/cases/${caseId}/decision`)
+      .send({
+        decision: 'approve',
+        recoveryPlanId: plan.recoveryPlanId,
+        scenarioRevision,
+        reason: 'Missing bearer token.'
+      })
+      .expect(401);
+    assert.equal(noToken.body.code, 'UNAUTHORIZED');
+
+    for (const role of ['lecturer', 'agent', 'student', 'operator']) {
+      const res = await request(app)
         .post(`/operations/cases/${caseId}/decision`)
+        .set('Authorization', bearerFor(`${role}-01`, role))
         .send({
           decision: 'approve',
           recoveryPlanId: plan.recoveryPlanId,
           scenarioRevision,
           reason: 'Unauthorized approval attempt.'
-        });
-      if (role) req.set('x-user-role', role);
-
-      const res = await req.expect(403);
+        })
+        .expect(403);
       assert.equal(res.body.code, 'FORBIDDEN');
     }
   });
@@ -74,8 +91,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const approveRes = await request(app)
       .post(`/operations/cases/${caseId}/decision`)
-      .set('x-user-role', 'admin')
-      .set('x-user-id', 'admin-01')
+      .set('Authorization', adminAuth)
       .set('idempotency-key', 'approve-001')
       .send({
         decision: 'approve',
@@ -90,11 +106,9 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
     assert.equal(approveRes.body.applicationStatus, 'queued');
     assert.ok(approveRes.body.decisionId.startsWith('decision-'));
 
-    // Apply approved case through Platform client.
     const applyRes = await request(app)
       .post(`/operations/cases/${caseId}/apply`)
-      .set('x-user-role', 'admin')
-      .set('x-user-id', 'admin-01')
+      .set('Authorization', adminAuth)
       .expect(200);
 
     assert.equal(applyRes.body.status, 'applied');
@@ -103,10 +117,9 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
     assert.equal(applyRes.body.scenarioRevision, 4);
     assert.equal(applyRes.body.isMock, true);
 
-    // Repeating apply on an already applied case returns the same receipt.
     const replayApply = await request(app)
       .post(`/operations/cases/${caseId}/apply`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .expect(200);
     assert.equal(replayApply.body.applicationId, applyRes.body.applicationId);
 
@@ -135,14 +148,14 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const first = await request(app)
       .post(`/operations/cases/${caseId}/decision`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .set('idempotency-key', 'dec-key-1')
       .send(body)
       .expect(202);
 
     const replay = await request(app)
       .post(`/operations/cases/${caseId}/decision`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .set('idempotency-key', 'dec-key-1')
       .send(body)
       .expect(202);
@@ -151,7 +164,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const conflict = await request(app)
       .post(`/operations/cases/${caseId}/decision`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .set('idempotency-key', 'dec-key-1')
       .send({ ...body, reason: 'Different reason for same key.' })
       .expect(409);
@@ -164,8 +177,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const rejectRes = await request(app)
       .post(`/operations/cases/${caseId}/decision`)
-      .set('x-user-role', 'administrator')
-      .set('x-user-id', 'admin-02')
+      .set('Authorization', bearerFor('admin-02', 'administrator'))
       .send({
         decision: 'reject',
         scenarioRevision,
@@ -178,7 +190,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const applyRejected = await request(app)
       .post(`/operations/cases/${caseId}/apply`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .expect(409);
 
     assert.equal(applyRejected.body.code, 'INVALID_STATE_TRANSITION');
@@ -189,7 +201,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const res = await request(app)
       .post(`/operations/cases/${caseId}/decision`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .send({
         decision: 'approve',
         recoveryPlanId: plan.recoveryPlanId,
@@ -209,7 +221,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const tampered = await request(app)
       .post(`/operations/cases/${caseId}/decision`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .send({
         decision: 'approve',
         recoveryPlanId: plan.recoveryPlanId,
@@ -222,7 +234,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const staleVersion = await request(app)
       .post(`/operations/cases/${caseId}/decision`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .send({
         decision: 'approve',
         recoveryPlanId: plan.recoveryPlanId,
@@ -239,7 +251,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     await request(app)
       .post(`/operations/cases/${staleSeed.caseId}/decision`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .send({
         decision: 'approve',
         recoveryPlanId: staleSeed.plan.recoveryPlanId,
@@ -250,7 +262,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const staleApply = await request(app)
       .post(`/operations/cases/${staleSeed.caseId}/apply`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .expect(409);
     assert.equal(staleApply.body.code, 'STALE_SCENARIO');
     assert.equal((await storage.getRecoveryRequestById(staleSeed.caseId)).status, 'stale');
@@ -259,7 +271,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     await request(app)
       .post(`/operations/cases/${timeoutSeed.caseId}/decision`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .send({
         decision: 'approve',
         recoveryPlanId: timeoutSeed.plan.recoveryPlanId,
@@ -270,7 +282,7 @@ test('operations service - Part 4 admin decisions & platform apply suite', async
 
     const timeoutApply = await request(app)
       .post(`/operations/cases/${timeoutSeed.caseId}/apply`)
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .expect(504);
     assert.equal(timeoutApply.body.code, 'PLATFORM_TIMEOUT');
 

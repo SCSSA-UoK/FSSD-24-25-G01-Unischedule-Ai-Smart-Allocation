@@ -46,7 +46,7 @@ async function handleUpdateCasePriority(request, response, next) {
     }
 
     const { caseId } = request.params;
-    const actorId = request.header('x-user-id') || 'demo-operator';
+    const actorId = request.auth.userId;
     const traceId = response.locals.traceId;
 
     const updated = await updateCasePriority(caseId, {
@@ -65,7 +65,7 @@ async function handleUpdateCasePriority(request, response, next) {
 async function handleSyncCaseConstraints(request, response, next) {
   try {
     const { caseId } = request.params;
-    const actorId = request.header('x-user-id') || 'demo-operator';
+    const actorId = request.auth.userId;
     const traceId = response.locals.traceId;
 
     const result = await syncCaseConstraints(caseId, { actorId, traceId });

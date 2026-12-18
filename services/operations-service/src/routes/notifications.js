@@ -1,5 +1,5 @@
 const express = require('express');
-const { requireAdmin } = require('../middleware/require-admin');
+const { requireAuthenticated, requireAdmin } = require('../middleware/auth');
 const {
   handleListNotifications,
   handleMarkNotificationRead,
@@ -8,8 +8,16 @@ const {
 
 const notificationsRouter = express.Router();
 
-notificationsRouter.get('/operations/notifications', handleListNotifications);
-notificationsRouter.patch('/operations/notifications/:notificationId', handleMarkNotificationRead);
-notificationsRouter.post('/operations/notifications/:notificationId/retry', requireAdmin, handleRetryNotification);
+notificationsRouter.get('/operations/notifications', requireAuthenticated, handleListNotifications);
+notificationsRouter.patch(
+  '/operations/notifications/:notificationId',
+  requireAuthenticated,
+  handleMarkNotificationRead
+);
+notificationsRouter.post(
+  '/operations/notifications/:notificationId/retry',
+  requireAdmin,
+  handleRetryNotification
+);
 
 module.exports = { notificationsRouter };

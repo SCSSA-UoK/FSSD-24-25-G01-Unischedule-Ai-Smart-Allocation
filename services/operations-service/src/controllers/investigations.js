@@ -13,7 +13,7 @@ async function handleStartInvestigation(request, response, next) {
     }
 
     const { caseId } = request.params;
-    const actorId = request.header('x-user-id') || 'demo-operator';
+    const actorId = request.auth.userId;
     const traceId = response.locals.traceId;
 
     const result = await startCaseInvestigation(caseId, {
@@ -31,7 +31,7 @@ async function handleStartInvestigation(request, response, next) {
 async function handleGetRecommendations(request, response, next) {
   try {
     const { caseId } = request.params;
-    const actorId = request.header('x-user-id') || 'demo-operator';
+    const actorId = request.auth?.userId || 'system';
     const traceId = response.locals.traceId;
 
     const result = await getCaseRecommendations(caseId, { actorId, traceId });

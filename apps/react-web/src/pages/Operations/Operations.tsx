@@ -1,12 +1,16 @@
-"use client";
-
-import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import "./operations.css";
 
-const API_BASE = process.env.NEXT_PUBLIC_OPERATIONS_API_URL || "http://localhost:4003";
+const API_BASE = import.meta.env.VITE_OPERATIONS_API_URL || "http://localhost:4003";
 
 type TabId = "incidents" | "approvals" | "notifications" | "history" | "reports";
+
+interface AuthSession {
+  token: string;
+  userId: string;
+  role: string;
+}
 
 interface MovePreview {
   sessionId: string;
@@ -102,12 +106,32 @@ const DEMO_CASES: RecoveryCase[] = [
   }
 ];
 
+function decodeJwtSummary(token: string): { userId: string; role: string } | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64)) as { sub?: string; role?: string; roles?: string[] };
+    const rawRole = payload.role || payload.roles?.[0] || "";
+    const role = rawRole.toLowerCase().replace(/^role_/, "");
+    const userId = payload.sub || "";
+    if (!userId || !role) return null;
+    return { userId, role };
+  } catch {
+    return null;
+  }
+}
+
 function formatRate(rate: number | null) {
   return rate === null ? "N/A" : `${Math.round(rate * 100)}%`;
 }
 
-export default function OperationsDashboardPage() {
+export default function Operations() {
   const [activeTab, setActiveTab] = useState<TabId>("incidents");
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [selectedDemoRole, setSelectedDemoRole] = useState("admin");
+  const [manualToken, setManualToken] = useState("");
+
   const [cases, setCases] = useState<RecoveryCase[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>("");
   const [plans, setPlans] = useState<RecommendationPlan[]>([]);
@@ -128,6 +152,44 @@ export default function OperationsDashboardPage() {
   const [formEntityId, setFormEntityId] = useState("L001");
   const [formDescription, setFormDescription] = useState("Lecturer unavailable for scheduled Monday session.");
 
+  const authHeaders = useCallback((): Record<string, string> => {
+    return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
+  }, [session]);
+
+  const requestDevSession = useCallback(async (role: string) => {
+    try {
+      const res = await fetch(`${API_BASE}/operations/auth/dev-token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role, userId: role === "lecturer" ? "L001" : `${role}-01` })
+      });
+      if (!res.ok) {
+        setBanner({
+          kind: "warn",
+          text: "Mock dev-token issuer is disabled in live mode. Paste a Platform JWT Bearer token instead."
+        });
+        return;
+      }
+      const data = (await res.json()) as { token: string; userId: string; role: string };
+      setSession({ token: data.token, userId: data.userId, role: data.role });
+      setBanner({ kind: "info", text: `Signed in with verified '${data.role}' JWT (${data.userId}).` });
+    } catch {
+      // Offline preview mode handled by loadDashboardData.
+    }
+  }, []);
+
+  const applyManualJwt = () => {
+    const cleaned = manualToken.trim().replace(/^Bearer\s+/i, "");
+    const summary = decodeJwtSummary(cleaned);
+    if (!summary) {
+      setBanner({ kind: "error", text: "Invalid JWT format. Provide a valid signed Bearer token." });
+      return;
+    }
+    setSession({ token: cleaned, userId: summary.userId, role: summary.role });
+    setManualToken("");
+    setBanner({ kind: "info", text: `Loaded Bearer token for ${summary.userId} (${summary.role}).` });
+  };
+
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
     try {
@@ -135,26 +197,27 @@ export default function OperationsDashboardPage() {
       if (statusFilter) params.set("status", statusFilter);
       if (priorityFilter) params.set("priority", priorityFilter);
 
-      const [casesRes, notifRes, reportRes] = await Promise.all([
+      const requests: [Promise<Response>, Promise<Response>, Promise<Response | null>] = [
         fetch(`${API_BASE}/operations/recovery-cases?${params.toString()}`),
-        fetch(`${API_BASE}/operations/notifications`, {
-          headers: { "x-user-role": "admin", "x-user-id": "admin-01" }
-        }),
-        fetch(`${API_BASE}/operations/reports`)
-      ]);
+        fetch(`${API_BASE}/operations/reports`),
+        session?.token
+          ? fetch(`${API_BASE}/operations/notifications`, { headers: authHeaders() })
+          : Promise.resolve(null)
+      ];
 
+      const [casesRes, reportRes, notifRes] = await Promise.all(requests);
       if (!casesRes.ok) throw new Error("Operations service returned an error.");
 
-      const casesData = await casesRes.json();
-      const notifData = notifRes.ok ? await notifRes.json() : { items: [] };
-      const reportData = reportRes.ok ? await reportRes.json() : null;
+      const casesData = (await casesRes.json()) as { items?: RecoveryCase[] };
+      const reportData = reportRes.ok ? ((await reportRes.json()) as OperationalReport) : null;
+      const notifData =
+        notifRes && notifRes.ok ? ((await notifRes.json()) as { items?: NotificationItem[] }) : { items: [] };
 
       setCases(casesData.items || []);
       setNotifications(notifData.items || []);
       setReport(reportData);
-      setBanner(null);
 
-      if (!selectedCaseId && casesData.items?.length > 0) {
+      if (!selectedCaseId && casesData.items && casesData.items.length > 0) {
         setSelectedCaseId(casesData.items[0].caseId);
       }
     } catch {
@@ -167,39 +230,45 @@ export default function OperationsDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, priorityFilter, selectedCaseId]);
+  }, [statusFilter, priorityFilter, selectedCaseId, session, authHeaders]);
 
   const loadSelectedCaseDetails = useCallback(async (caseId: string) => {
     if (!caseId || caseId.startsWith("case-demo-")) return;
     try {
       const [recRes, histRes] = await Promise.all([
-        fetch(`${API_BASE}/operations/cases/${caseId}/recommendations`),
+        fetch(`${API_BASE}/operations/cases/${caseId}/recommendations`, { headers: authHeaders() }),
         fetch(`${API_BASE}/operations/cases/${caseId}/history`)
       ]);
       if (recRes.ok) {
-        const recData = await recRes.json();
+        const recData = (await recRes.json()) as { plans?: RecommendationPlan[] };
         setPlans(recData.plans || []);
       }
       if (histRes.ok) {
-        const histData = await histRes.json();
+        const histData = (await histRes.json()) as { items?: AuditEntry[] };
         setHistory(histData.items || []);
       }
     } catch {
-      // Keep existing state when backend is unreachable.
+      // Keep current details when offline.
     }
-  }, []);
+  }, [authHeaders]);
 
   useEffect(() => {
-    loadDashboardData();
+    void requestDevSession("admin");
+  }, [requestDevSession]);
+
+  useEffect(() => {
+    void loadDashboardData();
   }, [loadDashboardData]);
 
   useEffect(() => {
     if (selectedCaseId) {
-      loadSelectedCaseDetails(selectedCaseId);
+      void loadSelectedCaseDetails(selectedCaseId);
     }
   }, [selectedCaseId, loadSelectedCaseDetails]);
 
   const selectedCase = cases.find((c) => c.caseId === selectedCaseId) || null;
+  const isAdminSession = session?.role === "admin" || session?.role === "administrator";
+  const isRecoverySession = isAdminSession || session?.role === "operator";
 
   async function handleCreateDisruption(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -224,16 +293,16 @@ export default function OperationsDashboardPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-user-id": formEntityId || "demo-reporter"
+          ...authHeaders()
         },
         body: JSON.stringify(body)
       });
-      const data = await res.json();
+      const data = (await res.json()) as { disruptionId?: string; caseId?: string; message?: string };
       if (!res.ok) {
         setBanner({ kind: "error", text: data.message || "Failed to create disruption." });
         return;
       }
-      setSelectedCaseId(data.caseId);
+      if (data.caseId) setSelectedCaseId(data.caseId);
       setBanner({ kind: "info", text: `Disruption ${data.disruptionId} created with case ${data.caseId}.` });
       await loadDashboardData();
     } catch {
@@ -241,23 +310,25 @@ export default function OperationsDashboardPage() {
     }
   }
 
-  async function runCaseAction(path: string, method = "POST", body?: unknown, admin = false) {
+  async function runCaseAction(path: string, method = "POST", body?: unknown) {
     setBanner(null);
-    try {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        "x-user-id": admin ? "admin-01" : "operator-01"
-      };
-      if (admin) headers["x-user-role"] = "admin";
+    if (!session?.token) {
+      setBanner({ kind: "error", text: "Sign in with a verified Bearer token before performing recovery or approval actions." });
+      return;
+    }
 
+    try {
       const res = await fetch(`${API_BASE}${path}`, {
         method,
-        headers,
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders()
+        },
         body: body ? JSON.stringify(body) : undefined
       });
-      const data = await res.json();
+      const data = (await res.json()) as { code?: string; message?: string; status?: string };
       if (!res.ok) {
-        setBanner({ kind: "error", text: `${data.code || "ERROR"}: ${data.message}` });
+        setBanner({ kind: "error", text: `${data.code || "ERROR"}: ${data.message || "Action failed."}` });
         return;
       }
       setBanner({ kind: "info", text: `Action succeeded (${data.status || "ok"}).` });
@@ -269,23 +340,54 @@ export default function OperationsDashboardPage() {
   }
 
   return (
-    <main className="ops-page">
-      <header className="ops-header">
-        <div>
-          <h1 className="ops-title">Academic Operations &amp; Recovery</h1>
-          <p className="ops-subtitle">
-            Disruption reporting, AI recovery investigations, administrator approval workflow, and simulation audit trail.
-          </p>
+    <div className="ops-workspace">
+      <div className="ops-toolbar">
+        <div className="ops-auth-bar">
+          <span className="ops-auth-status">
+            Verified Session:{" "}
+            <strong>{session ? `${session.userId} (${session.role})` : "Unauthenticated"}</strong>
+          </span>
+          <select
+            aria-label="Demo role"
+            value={selectedDemoRole}
+            onChange={(e) => setSelectedDemoRole(e.target.value)}
+            className="ops-token-input"
+            style={{ minWidth: 130 }}
+          >
+            <option value="admin">Admin (JWT)</option>
+            <option value="operator">Operator (JWT)</option>
+            <option value="lecturer">Lecturer (JWT)</option>
+          </select>
+          <button
+            type="button"
+            className="ops-btn"
+            onClick={() => void requestDevSession(selectedDemoRole)}
+          >
+            Switch Dev JWT
+          </button>
+          <input
+            type="password"
+            placeholder="Or paste Platform Bearer JWT..."
+            value={manualToken}
+            onChange={(e) => setManualToken(e.target.value)}
+            className="ops-token-input"
+          />
+          {manualToken.trim() && (
+            <button type="button" className="ops-btn" onClick={applyManualJwt}>
+              Use Token
+            </button>
+          )}
         </div>
-        <div className="ops-header-actions">
-          <button type="button" className="ops-btn" onClick={loadDashboardData} disabled={loading}>
+
+        <div className="ops-auth-bar">
+          <button type="button" className="ops-btn" onClick={() => void loadDashboardData()} disabled={loading}>
             {loading ? "Refreshing..." : "Refresh"}
           </button>
-          <Link href="/" className="ops-link-btn">
-            Back to Home
+          <Link to="/simulations" className="ops-link-btn">
+            Simulations
           </Link>
         </div>
-      </header>
+      </div>
 
       {banner && <div className={`ops-banner ops-banner-${banner.kind}`}>{banner.text}</div>}
 
@@ -410,15 +512,19 @@ export default function OperationsDashboardPage() {
                     <button
                       type="button"
                       className="ops-btn"
-                      onClick={() => runCaseAction(`/operations/cases/${item.caseId}/sync-constraints`)}
+                      disabled={!isRecoverySession}
+                      title={!isRecoverySession ? "Requires operator or admin role" : undefined}
+                      onClick={() => void runCaseAction(`/operations/cases/${item.caseId}/sync-constraints`)}
                     >
                       Sync Constraints
                     </button>
                     <button
                       type="button"
                       className="ops-btn ops-btn-primary"
+                      disabled={!isRecoverySession}
+                      title={!isRecoverySession ? "Requires operator or admin role" : undefined}
                       onClick={() =>
-                        runCaseAction(`/operations/cases/${item.caseId}/investigations`, "POST", {})
+                        void runCaseAction(`/operations/cases/${item.caseId}/investigations`, "POST", {})
                       }
                     >
                       Start AI Investigation
@@ -435,6 +541,11 @@ export default function OperationsDashboardPage() {
       {activeTab === "approvals" && (
         <section className="ops-card">
           <h2>Administrator Approval &amp; Simulation Apply</h2>
+          {!isAdminSession && (
+            <p className="ops-meta">
+              Approval and simulation application require a verified <strong>admin</strong> JWT role.
+            </p>
+          )}
           {!selectedCase ? (
             <p className="ops-meta">Select a recovery case from the Incident Board first.</p>
           ) : (
@@ -470,20 +581,19 @@ export default function OperationsDashboardPage() {
                       <button
                         type="button"
                         className="ops-btn ops-btn-success"
-                        disabled={selectedCase.status !== "awaiting_approval" || plan.validationStatus !== "valid"}
+                        disabled={
+                          !isAdminSession ||
+                          selectedCase.status !== "awaiting_approval" ||
+                          plan.validationStatus !== "valid"
+                        }
                         onClick={() =>
-                          runCaseAction(
-                            `/operations/cases/${selectedCase.caseId}/decision`,
-                            "POST",
-                            {
-                              decision: "approve",
-                              recoveryPlanId: plan.recoveryPlanId,
-                              scenarioRevision: selectedCase.scenarioRevision,
-                              planHash: plan.planHash,
-                              reason: decisionReason
-                            },
-                            true
-                          )
+                          void runCaseAction(`/operations/cases/${selectedCase.caseId}/decision`, "POST", {
+                            decision: "approve",
+                            recoveryPlanId: plan.recoveryPlanId,
+                            scenarioRevision: selectedCase.scenarioRevision,
+                            planHash: plan.planHash,
+                            reason: decisionReason
+                          })
                         }
                       >
                         Approve Plan
@@ -491,19 +601,14 @@ export default function OperationsDashboardPage() {
                       <button
                         type="button"
                         className="ops-btn ops-btn-danger"
-                        disabled={selectedCase.status !== "awaiting_approval"}
+                        disabled={!isAdminSession || selectedCase.status !== "awaiting_approval"}
                         onClick={() =>
-                          runCaseAction(
-                            `/operations/cases/${selectedCase.caseId}/decision`,
-                            "POST",
-                            {
-                              decision: "reject",
-                              recoveryPlanId: plan.recoveryPlanId,
-                              scenarioRevision: selectedCase.scenarioRevision,
-                              reason: decisionReason
-                            },
-                            true
-                          )
+                          void runCaseAction(`/operations/cases/${selectedCase.caseId}/decision`, "POST", {
+                            decision: "reject",
+                            recoveryPlanId: plan.recoveryPlanId,
+                            scenarioRevision: selectedCase.scenarioRevision,
+                            reason: decisionReason
+                          })
                         }
                       >
                         Reject Plan
@@ -521,9 +626,8 @@ export default function OperationsDashboardPage() {
                   <button
                     type="button"
                     className="ops-btn ops-btn-primary"
-                    onClick={() =>
-                      runCaseAction(`/operations/cases/${selectedCase.caseId}/apply`, "POST", {}, true)
-                    }
+                    disabled={!isAdminSession}
+                    onClick={() => void runCaseAction(`/operations/cases/${selectedCase.caseId}/apply`, "POST", {})}
                   >
                     Apply Approved Plan to Simulation (Spring Boot)
                   </button>
@@ -554,17 +658,17 @@ export default function OperationsDashboardPage() {
                     <button
                       type="button"
                       className="ops-btn"
-                      onClick={() => runCaseAction(`/operations/notifications/${n.notificationId}`, "PATCH", {}, true)}
+                      onClick={() => void runCaseAction(`/operations/notifications/${n.notificationId}`, "PATCH", {})}
                     >
                       Mark Read
                     </button>
                   )}
-                  {n.deliveryStatus === "failed" && (
+                  {n.deliveryStatus === "failed" && isAdminSession && (
                     <button
                       type="button"
                       className="ops-btn ops-btn-primary"
                       onClick={() =>
-                        runCaseAction(`/operations/notifications/${n.notificationId}/retry`, "POST", {}, true)
+                        void runCaseAction(`/operations/notifications/${n.notificationId}/retry`, "POST", {})
                       }
                     >
                       Retry Delivery
@@ -573,7 +677,7 @@ export default function OperationsDashboardPage() {
                 </div>
               </div>
             ))}
-            {notifications.length === 0 && <p className="ops-meta">No notifications sent yet.</p>}
+            {notifications.length === 0 && <p className="ops-meta">No notifications for the active session.</p>}
           </div>
         </section>
       )}
@@ -644,6 +748,6 @@ export default function OperationsDashboardPage() {
           </div>
         </section>
       )}
-    </main>
+    </div>
   );
 }

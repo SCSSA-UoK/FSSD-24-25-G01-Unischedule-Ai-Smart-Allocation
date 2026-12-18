@@ -5,11 +5,20 @@ const { createApp } = require('../app');
 const { storage } = require('../services/storage');
 const { agentClient } = require('../clients/agent-client');
 const { platformClient } = require('../clients/platform-client');
+const { signAuthToken } = require('../middleware/auth');
+
+function bearerFor(userId, role) {
+  return `Bearer ${signAuthToken({ userId, role })}`;
+}
 
 async function runFullRecoveryFlow(app, overrides = {}) {
+  const lecturerAuth = bearerFor('L001', 'lecturer');
+  const operatorAuth = bearerFor('operator-01', 'operator');
+  const adminAuth = bearerFor('admin-01', 'admin');
+
   const createRes = await request(app)
     .post('/operations/disruptions')
-    .set('x-user-id', 'L001')
+    .set('Authorization', lecturerAuth)
     .send({
       type: 'lecturer_unavailable',
       scenarioId: 'scenario-demo-01',
@@ -28,10 +37,12 @@ async function runFullRecoveryFlow(app, overrides = {}) {
 
   await request(app)
     .post(`/operations/cases/${caseId}/sync-constraints`)
+    .set('Authorization', operatorAuth)
     .expect(200);
 
   await request(app)
     .post(`/operations/cases/${caseId}/investigations`)
+    .set('Authorization', operatorAuth)
     .send({})
     .expect(202);
 
@@ -43,8 +54,7 @@ async function runFullRecoveryFlow(app, overrides = {}) {
 
   await request(app)
     .post(`/operations/cases/${caseId}/decision`)
-    .set('x-user-role', 'admin')
-    .set('x-user-id', 'admin-01')
+    .set('Authorization', adminAuth)
     .send({
       decision: 'approve',
       recoveryPlanId: plan.recoveryPlanId,
@@ -55,8 +65,7 @@ async function runFullRecoveryFlow(app, overrides = {}) {
 
   const applyRes = await request(app)
     .post(`/operations/cases/${caseId}/apply`)
-    .set('x-user-role', 'admin')
-    .set('x-user-id', 'admin-01')
+    .set('Authorization', adminAuth)
     .expect(200);
 
   return { caseId, applyBody: applyRes.body };
@@ -64,6 +73,9 @@ async function runFullRecoveryFlow(app, overrides = {}) {
 
 test('operations service - Part 5 notifications, history & reports suite', async (t) => {
   const app = createApp();
+  const lecturerAuth = bearerFor('L001', 'lecturer');
+  const otherUserAuth = bearerFor('other-user', 'lecturer');
+  const adminAuth = bearerFor('admin-01', 'admin');
 
   t.beforeEach(async () => {
     await storage.clear();
@@ -76,10 +88,9 @@ test('operations service - Part 5 notifications, history & reports suite', async
     assert.equal(applyBody.status, 'applied');
     assert.ok(applyBody.notificationsQueued >= 2);
 
-    // Lecturer L001 can read own notification and mark it read.
     const notifRes = await request(app)
       .get('/operations/notifications')
-      .set('x-user-id', 'L001')
+      .set('Authorization', lecturerAuth)
       .expect(200);
 
     assert.equal(notifRes.body.count, 1);
@@ -88,20 +99,18 @@ test('operations service - Part 5 notifications, history & reports suite', async
     assert.equal(notif.read, false);
     assert.ok(notif.message.includes('simulated'));
 
-    // Another user cannot mark L001 notification as read.
     await request(app)
       .patch(`/operations/notifications/${notif.notificationId}`)
-      .set('x-user-id', 'other-user')
+      .set('Authorization', otherUserAuth)
       .expect(403);
 
     const marked = await request(app)
       .patch(`/operations/notifications/${notif.notificationId}`)
-      .set('x-user-id', 'L001')
+      .set('Authorization', lecturerAuth)
       .expect(200);
     assert.equal(marked.body.read, true);
     assert.ok(marked.body.readAt);
 
-    // Audit history contains full chronological trace.
     const historyRes = await request(app)
       .get(`/operations/cases/${caseId}/history`)
       .expect(200);
@@ -115,7 +124,6 @@ test('operations service - Part 5 notifications, history & reports suite', async
     assert.ok(eventTypes.includes('CASE_APPLIED'));
     assert.ok(eventTypes.includes('NOTIFICATION_SENT'));
 
-    // Operational report computes accurate metrics.
     const reportRes = await request(app)
       .get('/operations/reports')
       .expect(200);
@@ -136,7 +144,7 @@ test('operations service - Part 5 notifications, history & reports suite', async
 
     const failedList = await request(app)
       .get('/operations/notifications?deliveryStatus=failed')
-      .set('x-user-role', 'admin')
+      .set('Authorization', adminAuth)
       .expect(200);
 
     assert.equal(failedList.body.count, 1);
@@ -145,8 +153,7 @@ test('operations service - Part 5 notifications, history & reports suite', async
 
     const retried = await request(app)
       .post(`/operations/notifications/${failedNotif.notificationId}/retry`)
-      .set('x-user-role', 'admin')
-      .set('x-user-id', 'admin-01')
+      .set('Authorization', adminAuth)
       .expect(200);
 
     assert.equal(retried.body.deliveryStatus, 'delivered');

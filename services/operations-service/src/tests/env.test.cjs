@@ -28,6 +28,8 @@ test('root environment path is absolute and missing file uses service defaults',
   assert.equal(config.agentBaseUrl, 'http://localhost:8000');
   assert.equal(config.facilitiesBaseUrl, 'http://localhost:4002');
   assert.equal(config.useMockClients, true);
+  assert.equal(config.jwtSecret, null);
+  assert.equal(config.verifyAuthViaPlatform, false);
 });
 
 test('port validation accepts valid ports and rejects out-of-range values', async (t) => {

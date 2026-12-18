@@ -18,7 +18,7 @@ async function handleSubmitDecision(request, response, next) {
 
     const { caseId } = request.params;
     const idempotencyKey = request.header('idempotency-key') || null;
-    const actorId = request.header('x-user-id') || 'demo-admin';
+    const actorId = request.auth.userId;
     const traceId = response.locals.traceId;
 
     const result = await submitCaseDecision(caseId, request.body, {
@@ -35,7 +35,7 @@ async function handleSubmitDecision(request, response, next) {
 async function handleApplyCase(request, response, next) {
   try {
     const { caseId } = request.params;
-    const actorId = request.header('x-user-id') || 'demo-admin';
+    const actorId = request.auth.userId;
     const traceId = response.locals.traceId;
 
     const result = await applyApprovedCase(caseId, { actorId, traceId });

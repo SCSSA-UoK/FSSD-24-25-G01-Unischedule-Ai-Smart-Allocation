@@ -34,7 +34,9 @@ function loadConfig({ env = process.env, envFile = ROOT_ENV_PATH } = {}) {
     platformBaseUrl: env.PLATFORM_BASE_URL ?? 'http://localhost:8081',
     agentBaseUrl: env.AGENT_BASE_URL ?? 'http://localhost:8000',
     facilitiesBaseUrl: env.FACILITIES_BASE_URL ?? 'http://localhost:4002',
-    useMockClients: (env.USE_MOCK_CLIENTS ?? 'true') === 'true'
+    useMockClients: (env.USE_MOCK_CLIENTS ?? 'true') === 'true',
+    jwtSecret: env.OPERATIONS_JWT_SECRET || env.JWT_SECRET || null,
+    verifyAuthViaPlatform: (env.VERIFY_AUTH_VIA_PLATFORM ?? 'false') === 'true'
   };
 }
 

@@ -2,6 +2,7 @@ const express = require('express');
 const { traceId } = require('./middleware/trace-id');
 const { notFound, errorHandler } = require('./middleware/error-handler');
 const { healthRouter } = require('./routes/health');
+const { authRouter } = require('./routes/auth');
 const { disruptionsRouter } = require('./routes/disruptions');
 const { recoveryCasesRouter } = require('./routes/recovery-cases');
 const { investigationsRouter } = require('./routes/investigations');
@@ -17,7 +18,7 @@ function createApp() {
     response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
     response.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Idempotency-Key, X-User-Id, X-User-Role, X-Trace-Id'
+      'Content-Type, Authorization, Idempotency-Key, X-User-Id, X-Trace-Id'
     );
     if (request.method === 'OPTIONS') {
       return response.status(204).end();
@@ -28,6 +29,7 @@ function createApp() {
   app.use(express.json({ limit: '100kb' }));
 
   app.use(healthRouter);
+  app.use(authRouter);
   app.use(disruptionsRouter);
   app.use(recoveryCasesRouter);
   app.use(investigationsRouter);

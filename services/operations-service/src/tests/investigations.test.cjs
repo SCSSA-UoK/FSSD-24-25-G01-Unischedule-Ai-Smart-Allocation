@@ -4,6 +4,11 @@ const request = require('supertest');
 const { createApp } = require('../app');
 const { storage } = require('../services/storage');
 const { agentClient } = require('../clients/agent-client');
+const { signAuthToken } = require('../middleware/auth');
+
+function bearerFor(userId, role) {
+  return `Bearer ${signAuthToken({ userId, role })}`;
+}
 
 async function seedCase(app, overrides = {}) {
   const payload = {
@@ -29,6 +34,7 @@ async function seedCase(app, overrides = {}) {
 
 test('operations service - Part 3 AI investigations & recommendations suite', async (t) => {
   const app = createApp();
+  const operatorAuth = bearerFor('operator-01', 'operator');
 
   t.beforeEach(async () => {
     await storage.clear();
@@ -40,7 +46,7 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     const startRes = await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
-      .set('x-user-id', 'operator-01')
+      .set('Authorization', operatorAuth)
       .send({ scenarioRevision: 2 })
       .expect(202);
 
@@ -78,6 +84,7 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     const res = await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({ scenarioRevision: 2 })
       .expect(409);
 
@@ -89,12 +96,14 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     const badPayload = await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({ scenarioRevision: -1 })
       .expect(400);
     assert.equal(badPayload.body.code, 'VALIDATION_ERROR');
 
     const missing = await request(app)
       .post('/operations/cases/case-missing/investigations')
+      .set('Authorization', operatorAuth)
       .send({})
       .expect(404);
     assert.equal(missing.body.code, 'NOT_FOUND');
@@ -105,6 +114,7 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     const run1 = await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({})
       .expect(202);
 
@@ -115,9 +125,9 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
     assert.equal(rec1.body.status, 'no_solution');
     assert.equal(rec1.body.plans.length, 0);
 
-    // Re-investigate from no_solution must succeed and retain previous runId.
     const run2 = await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({})
       .expect(202);
 
@@ -131,6 +141,7 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({})
       .expect(202);
 
@@ -144,6 +155,7 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     const retry = await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({})
       .expect(202);
 
@@ -155,6 +167,7 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     const res = await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({})
       .expect(503);
 
@@ -170,6 +183,7 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({})
       .expect(202);
 
@@ -179,6 +193,7 @@ test('operations service - Part 3 AI investigations & recommendations suite', as
 
     const duplicate = await request(app)
       .post(`/operations/cases/${created.caseId}/investigations`)
+      .set('Authorization', operatorAuth)
       .send({})
       .expect(409);
 
