@@ -236,7 +236,7 @@ export default function ComparisonClient() {
             </section>
           </div>
         </div>
-        <footer className={styles.source}><div><strong>{loaded.draft.result.persistence === "enabled" ? "Source search was saved" : "Temporary browser selection"}</strong><code>{loaded.draft.result.data.runId}</code></div>{loaded.draft.result.storedUrl && <a href={loaded.draft.result.storedUrl} target="_blank" rel="noreferrer">View historical search</a>}</footer>
+        <footer className={styles.source}><div><strong>{loaded.draft.result.persistence === "enabled" ? "Source search was saved" : "Temporary browser selection"}</strong><code>{loaded.draft.result.data.runId}</code></div>{loaded.draft.result.storedUrl && <Link to={`/allocation/results/${loaded.draft.result.data.runId}`}>View historical search</Link>}</footer>
       </>}
       <footer className={styles.footer}><Link to="/allocation"><ArrowLeft size={14} aria-hidden="true" /> Back to allocation explorer</Link><span>Recommendations only. Approval and application belong to the Platform workflow.</span></footer>
     </main>

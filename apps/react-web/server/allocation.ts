@@ -48,7 +48,7 @@ export async function forward(request: Request, path: string[]) {
   try {
     const allowed = request.method === "POST"
       ? path.length === 1 && ["candidates", "room-swaps", "multi-step", "score", "validate"].includes(path[0])
-      : path.length === 1 && ["scenarios", "analytics"].includes(path[0])
+      : path.length === 1 && ["scenarios", "analytics", "reference-sessions"].includes(path[0])
         || path.length === 2 && (path[0] === "scenarios" && idPattern.test(path[1]) || path[0] === "results" && runPattern.test(path[1]));
     const query = new URL(request.url).searchParams;
     const analyticsQuery = request.method !== "POST" && path.length === 1 && path[0] === "analytics";
@@ -84,8 +84,13 @@ export async function forward(request: Request, path: string[]) {
         method: request.method === "POST" ? "POST" : "GET", body, cache: "no-store", redirect: "error", signal,
         ...(body !== undefined ? { headers: { "Content-Type": "application/json" } } : {}),
       });
-      if (!/^application\/json(?:\s*;|$)/i.test(upstream.headers.get("content-type") || "")) throw Error();
-      data = JSON.parse(await readBody(upstream.body, 16 * 1024 * 1024, false, signal));
+      if (!/^application\/json(?:\s*;|$)/i.test(upstream.headers.get("content-type") || "")) {
+        throw new ProxyError(502, "INVALID_ALLOCATION_RESPONSE", "The configured Allocation address returned a web page instead of API data. Check ALLOCATION_API_URL and restart the web server.");
+      }
+      const content = await readBody(upstream.body, 16 * 1024 * 1024, false, signal);
+      try { data = JSON.parse(content); } catch {
+        throw new ProxyError(502, "INVALID_ALLOCATION_RESPONSE", "The Allocation service returned invalid API data. Restart the matching backend and web server.");
+      }
     } catch (error) {
       if (error instanceof ProxyError) throw error;
       if (signal.aborted) throw new ProxyError(504, "ALLOCATION_TIMEOUT", "The allocation service took too long to respond. Please try again.");

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Allocation service contract
-  version: 0.10.0
+  version: 0.11.0
   description: >-
     Allocation search, scoring, copied previews, optional MongoDB history and
     measured analytics. Fixture inputs remain the default. Explicit live
@@ -14,6 +14,8 @@ info:
     currently authenticate callers. Storage is allocation-owned and disabled
     unless opted in; credentials stay server-side. Allocation never writes
     bookings or another service database.
+    A separate read-only reference catalogue connects existing Platform imports
+    without granting search readiness or treating weekly rows as live scenarios.
 servers:
   - url: http://localhost:4001
 paths:
@@ -233,6 +235,31 @@ paths:
         '409': { $ref: '#/components/responses/ErrorResponse' }
         '413': { $ref: '#/components/responses/ErrorResponse' }
         '415': { $ref: '#/components/responses/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ErrorResponse' }
+        '502': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+        '504': { $ref: '#/components/responses/ErrorResponse' }
+        '500': { $ref: '#/components/responses/ErrorResponse' }
+  /allocation/reference-sessions:
+    get:
+      operationId: listAllocationReferenceSessions
+      x-implementation-status: implemented
+      description: >-
+        Read imported weekly reference sessions and reported counts from the
+        fixed configured Platform origin. No query parameters are accepted.
+        These are reference-only records, separate from fixture/live search
+        scenarios. Unknown source flags remain null. Missing requirements keep
+        canSearch false. No bookings or optimization runs are written. Count
+        agreement does not establish an authoritative complete timetable.
+      responses:
+        '200':
+          description: Projected reference records with provenance and missing requirements.
+          headers:
+            X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferenceCatalog' }
         '422': { $ref: '#/components/responses/ErrorResponse' }
         '502': { $ref: '#/components/responses/ErrorResponse' }
         '503': { $ref: '#/components/responses/ErrorResponse' }
@@ -496,6 +523,82 @@ components:
       properties:
         status: { type: string, const: ok }
         service: { type: string, const: allocation-service }
+    ReferenceCatalog:
+      type: object
+      additionalProperties: false
+      required: [source, purpose, fetchedAt, officialTimetable, counts, countMatchesReported, warnings, sessions]
+      properties:
+        source: { type: string, const: platform-reference }
+        purpose: { type: string, const: reference-only }
+        fetchedAt: { type: string, format: date-time }
+        officialTimetable: { type: [boolean, 'null'] }
+        counts:
+          type: object
+          additionalProperties: false
+          required: [lecturers, referenceSessions, courseAssociations, receivedSessions]
+          properties:
+            lecturers: { type: [integer, 'null'], minimum: 0 }
+            referenceSessions: { type: [integer, 'null'], minimum: 0 }
+            courseAssociations: { type: [integer, 'null'], minimum: 0 }
+            receivedSessions: { type: integer, minimum: 0, maximum: 500 }
+        countMatchesReported:
+          type: boolean
+          description: Count comparison only; false also covers an unknown reported count.
+        warnings: { type: array, items: { type: string } }
+        sessions:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/ReferenceSession' }
+    ReferenceSession:
+      type: object
+      additionalProperties: false
+      required:
+        [id, originalSessionId, academicYear, semester, yearOfStudy, dayOfWeek,
+        startTime, endTime, roomCode, moduleCodes, moduleTitle, sessionType,
+        group, reportedLecturerIds, lecturerAssignmentStatus, roomOccupancyKnown,
+        studentGroupsVerified, sourceFile, sourceRevision, simulationOnly,
+        facultyAuthorizedForLiveUse, readiness]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: Imported record ID, never implicitly a canonical scenario/session ID.
+        originalSessionId: { type: [string, 'null'] }
+        academicYear: { type: [string, 'null'] }
+        semester: { type: [string, 'null'] }
+        yearOfStudy: { type: [integer, 'null'] }
+        dayOfWeek: { type: [string, 'null'] }
+        startTime: { type: [string, 'null'], description: Reported weekly clock time; no dated occurrence implied. }
+        endTime: { type: [string, 'null'] }
+        roomCode: { type: [string, 'null'], description: Original display code, preserving spaces. }
+        moduleCodes: { type: array, items: { type: string } }
+        moduleTitle: { type: [string, 'null'] }
+        sessionType: { type: [string, 'null'] }
+        group: { type: [string, 'null'] }
+        reportedLecturerIds: { type: array, items: { type: string } }
+        lecturerAssignmentStatus: { type: [string, 'null'] }
+        roomOccupancyKnown: { type: [boolean, 'null'] }
+        studentGroupsVerified: { type: [boolean, 'null'] }
+        sourceFile: { type: [string, 'null'], description: Basename only. }
+        sourceRevision: { type: [string, 'null'], description: Source provenance, not a numeric scenario revision. }
+        simulationOnly: { type: [boolean, 'null'] }
+        facultyAuthorizedForLiveUse: { type: [boolean, 'null'] }
+        readiness:
+          type: object
+          additionalProperties: false
+          required: [canSearch, missing]
+          properties:
+            canSearch: { type: boolean, const: false }
+            missing:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                additionalProperties: false
+                required: [code, message]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
     ScenarioCatalog:
       type: object
       additionalProperties: false

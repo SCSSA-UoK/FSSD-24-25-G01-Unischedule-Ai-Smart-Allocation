@@ -10,6 +10,8 @@ This service recommends rooms and recovery arrangements. It searches empty rooms
 
 The [live connection layer](LIVE-INTEGRATION.md) implements strict versioned input reads and whole-plan assessment against a documented upstream contract. Actual live team integration remains **unverified**: the current Platform and Facilities branches do not implement that contract or its agreed service authentication. With default fixture inputs, validation remains an explicit 503. Only bound, fresh Platform evidence obtained using actual live clients can produce validated recommendations; fixture-reported validity stays pending. Allocation route authentication and Operations application remain separate team dependencies.
 
+The Allocation page also reads the existing Platform reference records through `GET /allocation/reference-sessions`. This separate, read-only connection displays imported weekly sessions, reported counts, source provenance and missing allocation requirements. It does not turn historical reference data into a dated allocation scenario. See [imported reference records](LIVE-INTEGRATION.md#imported-reference-records) for configuration and limitations.
+
 `GET /health` returns `200` with `{"status":"ok","service":"allocation-service"}`. This is a liveness check: it does not connect to or report readiness for MongoDB, Platform or Facilities. Each response has a generated `X-Request-Id`; errors include the same value as `traceId`. Unknown routes return a JSON `404`, malformed JSON returns `400`, JSON bodies over 100kb return `413`, and unsupported body encodings return `415`. Unexpected failures return a generic `500` without internal error details.
 
 Read [team ownership](../../docs/01-team-ownership.md), [service interfaces](../../docs/04-service-interfaces.md), and [OpenAPI guidance](../../contracts/openapi/README.md). These preserve the original service handover references.
@@ -170,6 +172,7 @@ The [OpenAPI contract](../../contracts/openapi/allocation.openapi.yaml) document
 |---|---|---|
 | GET `/health` | HTTP process liveness | Implemented |
 | GET `/allocation/scenarios` | Fixture scenario names, IDs and suggested affected sessions | Implemented, read-only |
+| GET `/allocation/reference-sessions` | Imported Platform sessions, provenance and explicit missing requirements | Implemented, read-only; room search unavailable for these rows |
 | GET `/allocation/scenarios/{scenarioId}` | Versioned scenario/session requirements from parsed source snapshots | Implemented, read-only |
 | POST `/allocation/candidates` | Direct room changes from the fixture catalog | Implemented, 200 |
 | POST `/allocation/room-swaps` | One displaced lecture, including a two-way room exchange | Implemented, 200 |

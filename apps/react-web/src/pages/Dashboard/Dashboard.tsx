@@ -1,5 +1,6 @@
 import type { Session } from "../../types/timetable";
 import SessionCard from "../../components/SessionCard";
+import AllocationOverview from "../Allocation/dashboard/allocation-overview";
 
 
 
@@ -50,9 +51,10 @@ const sessionSort = (a: Session, b: Session) =>
     DAYS.indexOf(b.dayOfWeek || "") ||
   (a.startTime || "").localeCompare(b.startTime || "");
 
-async function getJson<T>(path: string): Promise<T> {
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/platform-api${path}`, {
     cache: "no-store",
+    signal,
   });
 
   if (!response.ok) {
@@ -110,38 +112,55 @@ export default function Home() {
 
   const [error, setError] = useState("");
   const [roomError, setRoomError] = useState("");
+  const [directoryError, setDirectoryError] = useState("");
+  const [summaryError, setSummaryError] = useState("");
+  const [referenceError, setReferenceError] = useState("");
+  const [directoryAttempt, setDirectoryAttempt] = useState(0);
 
   // Load lecturers, sessions and database statistics.
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    setLoadingDirectory(true);
+    setDirectoryError(""); setSummaryError(""); setReferenceError("");
+    setLecturers([]); setSummary(null); setAllSessions([]); setSelectedId("");
 
     async function load() {
       try {
         const [people, stats, recordedSessions] =
-          await Promise.all([
-            getJson<Lecturer[]>("/lecturers"),
-            getJson<Summary>("/reference-data/status"),
-            getJson<Session[]>("/reference-sessions"),
+          await Promise.allSettled([
+            getJson<Lecturer[]>("/lecturers", controller.signal),
+            getJson<Summary>("/reference-data/status", controller.signal),
+            getJson<Session[]>("/reference-sessions", controller.signal),
           ]);
 
         if (!active) return;
 
-        setLecturers(people);
-        setSummary(stats);
-        setAllSessions(recordedSessions);
-
-        const preferred = people.find((person) =>
+        if (stats.status === "fulfilled") setSummary(stats.value);
+        else setSummaryError("Reference totals could not be loaded.");
+        if (recordedSessions.status === "fulfilled" && Array.isArray(recordedSessions.value)) {
+          setAllSessions(recordedSessions.value);
+        } else {
+          setReferenceError("Recorded study years could not be loaded. Year filtering is unavailable.");
+          setYearFilter("ALL");
+        }
+        if (people.status !== "fulfilled" || !Array.isArray(people.value)) {
+          setDirectoryError("The lecturer directory could not be loaded.");
+          return;
+        }
+        setLecturers(people.value);
+        const preferred = people.value.find((person) =>
           lecturerName(person)
             .toLowerCase()
             .includes("amarasooriya")
         );
 
         setSelectedId(
-          preferred?.id || people[0]?.id || ""
+          preferred?.id || people.value[0]?.id || ""
         );
       } catch (e) {
         if (active) {
-          setError(
+          setDirectoryError(
             e instanceof Error
               ? e.message
               : "Unable to load lecturers."
@@ -156,13 +175,16 @@ export default function Home() {
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, []);
+  }, [directoryAttempt]);
 
   // Load timetable when a lecturer is selected.
   useEffect(() => {
     if (!selectedId) {
       setSessions([]);
+      setLoadingSessions(false);
+      setError("");
       return;
     }
 
@@ -490,7 +512,15 @@ export default function Home() {
         <Link to="/degree-timetables">
           Degree Timetables
         </Link>
+        <Link to="/allocation">Allocation</Link>
       </nav>
+
+      <AllocationOverview />
+
+      {(directoryError || summaryError || referenceError) && <div className="error" role="status">
+        {[directoryError, summaryError, referenceError].filter(Boolean).map((message) => <p key={message}>{message}</p>)}
+        <button className="primary-button" type="button" onClick={() => setDirectoryAttempt((value) => value + 1)}>Retry timetable data</button>
+      </div>}
 
       {tab === "lecturers" ? (
         <section className="workspace">
@@ -535,6 +565,7 @@ export default function Home() {
               <select
                 id="year-filter"
                 className="select"
+                disabled={loadingDirectory || !!referenceError}
                 value={yearFilter}
                 onChange={(e) => {
                   setYearFilter(e.target.value);
@@ -580,6 +611,7 @@ export default function Home() {
               )}
 
               {!loadingDirectory &&
+                !directoryError &&
                 filteredLecturers.length === 0 && (
                   <p className="placeholder">
                     No documented lecturer sessions
@@ -633,7 +665,7 @@ export default function Home() {
                               (year) => `Y${year}`
                             )
                             .join(", ") ||
-                            "None yet"}
+                            (referenceError ? "Unavailable" : "None yet")}
                         </small>
                       </span>
                     </button>
@@ -700,11 +732,11 @@ export default function Home() {
               <div className="error">{error}</div>
             )}
 
-            {loadingSessions ? (
+            {loadingDirectory || loadingSessions ? (
               <div className="empty-state">
                 Loading timetable...
               </div>
-            ) : lecturerSessions.length ? (
+            ) : error || directoryError ? null : lecturerSessions.length ? (
               <div className="grouped-sessions">
                 {lecturerSessionGroups.map(
                   (group) => (
@@ -857,6 +889,7 @@ export default function Home() {
 
           {roomSearched &&
             !loadingRooms &&
+            !roomError &&
             (roomSessions.length ? (
               <div className="session-grid">
                 {roomSessions.map(

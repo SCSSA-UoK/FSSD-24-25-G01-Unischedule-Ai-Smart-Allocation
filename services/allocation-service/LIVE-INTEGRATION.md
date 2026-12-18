@@ -4,6 +4,18 @@ Allocation supports two server-selected input modes. `fixture` is the default an
 
 The adapters implement the wire contract below. The current team branches do not yet supply these endpoints and credentials with the required semantics. Tests using owned loopback HTTP servers verify the adapter contract; they do not demonstrate integration with the team's deployed services.
 
+## Imported reference records
+
+The separate `GET /allocation/reference-sessions` route reads the team's existing Platform `GET /api/reference-sessions` and `GET /api/reference-data/status` over HTTP. The frontend reaches it through `/allocation/api/reference-sessions`. It never connects to Platform's database or writes imported records, bookings or optimization runs.
+
+The source origin comes from `ALLOCATION_REFERENCE_PLATFORM_URL`, then `PLATFORM_BASE_URL`, then `http://127.0.0.1:8081`. Use an HTTPS origin outside loopback development. `ALLOCATION_REFERENCE_TIMEOUT_MS` defaults to 5000 and accepts 1–10000 milliseconds. An optional `PLATFORM_SERVICE_TOKEN` stays on the server; it is not a MongoDB credential. Neither the browser nor a query parameter can select an upstream URL. Reads reject redirects, bound response size and time, and report sanitized failures. The root `.env.example` contains only non-secret local defaults.
+
+The response uses `source: "platform-reference"` and `purpose: "reference-only"`, independently of the canonical search mode. It includes fetched time, returned and reported counts, count comparison, source flags, warnings and projected session fields. Lecturer names, emails and free-text source notes are omitted; source filenames are reduced to basenames. Unknown boolean flags remain `null`; reported room codes keep their original spelling. `countMatchesReported` compares two reads and does not establish authoritative schedule completeness. Platform caps its list at 500 rows, so a cap warning remains even if the reported count matches.
+
+Each imported record has `readiness.canSearch: false` with missing requirements. Weekly times need an explicit dated occurrence. Allocation also needs enrollment, equipment/computer requirements, verified lecturer/group constraints, confirmed room capacities and facilities, versioned restrictions and a versioned scenario. A room code alone does not establish physical suitability or availability. Source revisions are provenance strings, not numeric scenario revisions. Simulation-only and faculty authorization flags are shown as reported; importing rows grants no validation authority.
+
+On `/allocation`, select and filter imported records to inspect these facts. The scenario-search workspace remains separate and uses its configured fixture/live clients. Reference IDs are never substituted into fictional scenarios, and unavailable Platform reads do not produce invented records. Full recommendations from imported records require the missing verified inputs and agreed upstream contracts below.
+
 ## Server configuration
 
 Keep settings in the ignored repository-root `.env` or the allocation process environment. Existing process settings take precedence. Restart Allocation after changing them.

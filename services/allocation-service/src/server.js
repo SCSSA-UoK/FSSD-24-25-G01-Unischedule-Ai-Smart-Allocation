@@ -3,10 +3,12 @@ const { loadConfig } = require('./config/env');
 const { createValidationClientFromEnv } = require('./clients/platform-validation-client');
 const { createRunStoreFromEnv } = require('./models/mongo-run-store');
 const { createInputClientsFromEnv, isLiveInputClients } = require('./clients/live-input-clients');
+const { createReferenceClientFromEnv } = require('./clients/platform-reference-client');
 
 async function startServer({ env = process.env, envFile } = {}) {
   const config = loadConfig({ env, envFile });
   const clients = createInputClientsFromEnv(env);
+  const referenceClient = createReferenceClientFromEnv(env);
   const validationClient = createValidationClientFromEnv(env);
   if (isLiveInputClients(clients) && validationClient && validationClient.origin !== clients.platformClient.origin) {
     throw new Error('Platform input and validation origins must match.');
@@ -16,7 +18,7 @@ async function startServer({ env = process.env, envFile } = {}) {
   const dependencyOptions = isLiveInputClients(clients)
     ? { dependencyTimeoutMs: Number(env.ALLOCATION_DEPENDENCY_TIMEOUT_MS ?? '5000') } : undefined;
   const server = createApp({
-    clients, validationClient, runStore,
+    clients, validationClient, runStore, referenceClient,
     searchOptions: dependencyOptions, validationOptions: dependencyOptions,
   }).listen(config.port);
   server.once('listening', () => {
@@ -31,9 +33,13 @@ async function startServer({ env = process.env, envFile } = {}) {
     }
     process.exitCode = 1;
     if (runStore) await runStore.close().catch(() => {});
+    if (process.connected) process.disconnect();
   });
 
+  let shuttingDown = false;
   function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
     server.close(async (error) => {
       if (error) {
         console.error('Allocation service could not close cleanly.');
@@ -45,11 +51,15 @@ async function startServer({ env = process.env, envFile } = {}) {
           process.exitCode = 1;
         }
       }
+      if (process.connected) process.disconnect();
     });
   }
 
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
+  if (process.connected) process.on('message', message => {
+    if (message?.type === 'unischedule:stop') shutdown();
+  });
   return server;
 }
 
