@@ -1,0 +1,91 @@
+:root {
+  --us-ink: #202c41; --us-muted: #748197; --us-brand: #4c61d5;
+  --us-brand-dark: #3549bf; --us-background: #f6f8fc;
+  --us-border: #e7ebf2; --us-sidebar: #131d31;
+  --us-radius: 13px;
+}
+.us-app { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0,1fr); background: var(--us-background); color: var(--us-ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+.us-app * { box-sizing: border-box; }
+.us-app a { text-decoration: none; }
+.us-app button, .us-app input, .us-app select { font-family: inherit; }
+.us-app button:focus-visible, .us-app a:focus-visible, .us-app input:focus-visible, .us-app select:focus-visible { outline: 3px solid #a3b0ff; outline-offset: 2px; }
+.us-sidebar { height: 100vh; background: var(--us-sidebar); color: #cbd5e6; position: sticky; top: 0; display: flex; flex-direction: column; min-width: 0; padding: 24px 14px 20px; z-index: 30; }
+.us-brand { display: flex; align-items: center; justify-content: space-between; margin: 0 0 17px; padding: 0 9px; min-height: 48px; }
+.us-brand-link { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.us-logo { display: grid; place-items: center; width: 39px; height: 39px; flex: none; border-radius: 11px; color: white; font-size: 20px; font-weight: 800; background: #5367cf; }
+.us-brand-text strong { color: #fff; font-size: 16px; font-weight: 800; letter-spacing: -.4px; white-space: nowrap; }
+.us-brand-text em { color: #a8b6fa; font-style: normal; }
+.us-brand-text small { display: block; font-size: 10px; color: #8799b5; margin-top: 5px; white-space: nowrap; }
+.us-nav { overflow-y: auto; flex: 1; min-height: 0; padding: 0 1px; scrollbar-color: #45526b transparent; }
+.us-nav-group { margin-bottom: 7px; }
+.us-nav-caption { margin: 0; padding: 18px 14px 9px; font-size: 9px; font-weight: 800; letter-spacing: 1.5px; color: #7890b2; }
+.us-nav-link { border-radius: 9px; display: flex; gap: 13px; align-items: center; min-height: 41px; padding: 0 13px; margin: 2px 0; color: #a7b8cf; font-size: 12px; font-weight: 650; }
+.us-nav-link:hover { background: #1e2e4c; color: white; }
+.us-nav-link--active { background: #344368; color: white; }
+.us-nav-link--active svg { color: #c0c8ff; }
+.us-nav-link span { flex: 1; white-space: nowrap; }
+.us-nav-chevron { opacity: 0; }
+.us-nav-link--active .us-nav-chevron { opacity: .8; }
+.us-sidebar-footer { border-top: 1px solid #29364c; padding: 20px 10px 0; display: grid; gap: 5px; }
+.us-sidebar-footer strong { font-size: 11px; color: #e3e9f3; }
+.us-sidebar-footer span { font-size: 10px; color: #8397b4; }
+.us-workspace { min-width: 0; }
+.us-topbar { height: 75px; background: white; border-bottom: 1px solid var(--us-border); display: flex; justify-content: space-between; align-items: center; padding: 0 32px; gap: 16px; }
+.us-topbar-left, .us-topbar-right, .us-breadcrumb { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.us-breadcrumb { gap: 9px; font-size: 12px; color: #8c9aaf; font-weight: 640; overflow: hidden; }
+.us-breadcrumb strong { color: #35465f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.us-topbar-campus { border: 1px solid #e4e9f2; border-radius: 8px; padding: 10px 12px; color: #60708a; font-size: 11px; font-weight: 650; }
+.us-topbar-avatar { border-radius: 50%; width: 35px; height: 35px; display: grid; place-items: center; background: #e8ecfa; color: #3b4e92; font-weight: 800; font-size: 12px; }
+.us-icon-button, .us-close-sidebar { border: 0; background: none; color: #73849c; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; }
+.us-icon-button:hover { background: #f1f4fb; }
+.us-mobile-menu, .us-close-sidebar, .us-mobile-scrim { display: none; }
+.us-content { width: 100%; margin: 0 auto; max-width: 1570px; padding: 32px 35px 48px; }
+.us-page-heading { display: flex; justify-content: space-between; margin: 0 0 23px; gap: 18px; }
+.us-eyebrow { font-size: 10px; font-weight: 850; letter-spacing: 1.55px; color: var(--us-brand); margin: 0 0 9px; }
+.us-page-heading h1 { margin: 0; max-width: none; color: var(--us-ink); font-size: clamp(25px,2.5vw,29px); font-weight: 780; letter-spacing: -.9px; }
+.us-page-heading > div > p:last-child { font-size: 12px; color: var(--us-muted); line-height: 1.7; margin: 9px 0 0; max-width: 700px; }
+/* Preserve existing functionality while removing per-page branding and navigation. */
+.us-feature > :is(main,div) { width: 100% !important; max-width: none !important; padding: 0 !important; margin: 0 !important; min-width: 0; }
+.us-feature > :is(main,div) > header:first-child { display: none !important; }
+.us-feature--normalized.us-feature-timetable > main > section.hero,
+.us-feature--normalized.us-feature-timetable > main > .notice,
+.us-feature--normalized.us-feature-modules > main > section[class*="intro"],
+.us-feature--normalized.us-feature-simulations > main > section[class*="hero"],
+.us-feature--normalized.us-feature-facilities > main > section.facilities-intro { display: none !important; }
+/* The two tab buttons in Timetable Explorer remain functional. Other pages are in the sidebar. */
+.us-feature-timetable > main > nav.tabs { margin-top: 0; margin-bottom: 20px; }
+.us-feature-timetable > main > nav.tabs > a { display: none !important; }
+/* Remove repeated feature-level site headers, but keep Allocation's data source indicator. */
+.us-feature-allocation > div > main > section[class*="hero"],
+.us-feature-allocation-compare > div > main > section[class*="hero"],
+.us-feature-allocation-analytics > div > main > section[class*="hero"],
+.us-feature-allocation-results > div > main > section[class*="hero"] { padding-top: 4px !important; }
+/* Consistent cards and controls across existing feature CSS modules. */
+.us-feature > :is(main,div) :is(button,input,select,textarea) { font-family: inherit; }
+.us-feature > :is(main,div) :is(input,select,textarea):focus-visible { outline: 2px solid #a3b0ff; outline-offset: 1px; }
+.us-feature-timetable > main > .workspace { margin-top: 0; }
+.us-feature-facilities > main .facilities-overview { margin-top: 0; }
+.us-app--collapsed { grid-template-columns: 76px minmax(0,1fr); }
+.us-app--collapsed .us-sidebar { padding-left: 10px; padding-right: 10px; }
+.us-app--collapsed .us-brand { padding-left: 8px; }
+.us-app--collapsed .us-brand-text, .us-app--collapsed .us-nav-caption, .us-app--collapsed .us-nav-link span,
+.us-app--collapsed .us-nav-chevron, .us-app--collapsed .us-sidebar-footer { display: none; }
+.us-app--collapsed .us-nav-link { justify-content: center; padding: 0; }
+@media (max-width: 1120px) { .us-app { grid-template-columns: 220px minmax(0,1fr); } .us-content { padding: 25px 22px 35px; } .us-topbar { padding: 0 22px; } }
+@media (max-width: 780px) {
+  .us-app, .us-app--collapsed { display: block; }
+  .us-sidebar { position: fixed; width: min(290px,84vw); height: 100dvh; left: 0; top: 0; transform: translateX(-105%); transition: transform .2s ease; box-shadow: 8px 0 30px #111e3a26; }
+  .us-sidebar--open { transform: translateX(0); }
+  .us-mobile-scrim { display: block; position: fixed; inset: 0; z-index: 25; border: 0; background: #0d183b99; }
+  .us-mobile-menu, .us-close-sidebar { display: grid; }
+  .us-desktop-collapse { display: none; }
+  .us-topbar { height: 60px; padding: 0 16px; }
+  .us-topbar-campus { display: none; }
+  .us-content { padding: 22px 13px 30px; }
+  .us-nav-caption, .us-nav-link span, .us-sidebar-footer { display: block; }
+  .us-feature-timetable > main > .workspace, .us-feature > main .workspace { min-width: 0; }
+}
+
+/* The Facilities page already has the global sidebar, so hide its legacy two-link page navigation. */
+.us-feature-facilities > main > nav.tabs { display: none !important; }
+.us-feature > main > footer { display: none !important; }

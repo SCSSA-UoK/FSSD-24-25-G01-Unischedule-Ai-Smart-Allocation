@@ -1,0 +1,12 @@
+.us-integration-grid { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(250px,1fr); gap: 18px; }
+.us-integration-panel { background: #fff; padding: 27px; border: 1px solid #e7ebf2; border-radius: 14px; min-width: 0; }
+.us-integration-panel h2 { font-size: 17px; font-weight: 790; color: #273b55; margin: 15px 0 11px; }
+.us-integration-panel p { font-size: 12px; line-height: 1.8; color: #74839a; max-width: 610px; }
+.us-integration-icon { width: 45px; height: 45px; display: grid; place-items: center; border-radius: 12px; color: #5365be; background: #edf0fc; }
+.us-integration-links { display: flex; gap: 11px; margin-top: 23px; flex-wrap: wrap; }
+.us-integration-links a { border: 1px solid #e0e5f0; border-radius: 8px; padding: 11px 12px; display: inline-flex; align-items: center; gap: 7px; color: #4d60b5; font-size: 11px; font-weight: 770; }
+.us-integration-stages { margin: 0; padding: 0; list-style: none; }
+.us-integration-stages li { border-bottom: 1px solid #edf0f5; padding: 15px 0; display: flex; align-items: center; gap: 13px; font-size: 12px; color: #455671; }
+.us-integration-stages li:last-child { border-bottom: 0; }
+.us-integration-stages span { font-size: 11px; font-weight: 800; color: #6475c4; }
+@media (max-width: 790px) { .us-integration-grid { grid-template-columns: 1fr; } }
