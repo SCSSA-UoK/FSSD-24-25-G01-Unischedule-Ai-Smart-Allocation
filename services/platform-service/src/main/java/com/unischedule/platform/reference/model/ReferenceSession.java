@@ -30,5 +30,6 @@ public record ReferenceSession(
         String sourceRevision,
         String sourceNotes,
         Boolean simulationOnly,
-        Boolean facultyAuthorizedForLiveUse
+        Boolean facultyAuthorizedForLiveUse,
+        Long editVersion
 ) {}

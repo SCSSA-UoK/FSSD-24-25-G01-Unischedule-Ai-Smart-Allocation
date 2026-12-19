@@ -5,7 +5,7 @@
 
 **University Group Project | Microservice Architecture | Agentic AI | Spring Boot | MongoDB**
 
-For the Allocation module, follow [Run Allocation on your computer](docs/allocation-setup.md). After installing the Allocation and React frontend dependencies listed there, `npm run dev:allocation -- --demo` starts the checked demonstration stack without MongoDB or Java. `npm run check:allocation` diagnoses the required and optional connections.
+For local development, start Platform with `mvn spring-boot:run` in `services/platform-service`; it also starts Allocation and Facilities. In a separate terminal run `npm run dev` in `apps/react-web` for the frontend. Install each Node service's dependencies first and keep the team's database settings in the root `.env`. See [local setup](docs/allocation-setup.md). `npm run check:allocation` from the root diagnoses Allocation connections.
 
 ## 1. Project Overview
 

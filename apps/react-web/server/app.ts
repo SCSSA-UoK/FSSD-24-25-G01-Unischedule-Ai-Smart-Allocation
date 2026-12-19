@@ -36,6 +36,11 @@ export function createApp() {
       target.pathname = `/api${req.url.split("?")[0]}`;
       target.search = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
     } catch { res.status(500).json({ message: "The platform connection is not configured correctly." }); return; }
+    // The Platform sees this gateway as its peer. Reject remote editor requests here too.
+    if (req.headers["x-timetable-editor"] && !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress || "")) {
+      res.status(403).json({ message: "Timetable editing is local only." });
+      return;
+    }
     const headers = { ...req.headers, host: target.host };
     delete headers.connection;
     const upstream = (target.protocol === "https:" ? https : http).request(target, { method: req.method, headers }, (reply) => {

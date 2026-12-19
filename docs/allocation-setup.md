@@ -2,7 +2,39 @@
 
 Use the current repository code for **both** the frontend and Allocation backend. The React frontend is `apps/react-web`. A `localhost` link points to the computer opening it; another person's running laptop does not provide your local APIs.
 
-## Start the demonstration
+## Normal development startup
+
+Install the dependencies once from the repository root:
+
+```powershell
+npm.cmd ci --prefix services/allocation-service
+npm.cmd ci --prefix services/facilities-service
+npm.cmd ci --prefix apps/react-web
+```
+
+Start Platform (Java 21+, Maven and working root `.env` database settings required). It starts Allocation and Facilities automatically and stops the processes it owns when Platform shuts down:
+
+```powershell
+cd services/platform-service
+mvn.cmd spring-boot:run
+```
+
+In a second terminal, start only the frontend and its API gateway:
+
+```powershell
+cd apps/react-web
+npm.cmd run dev
+```
+
+Keep both terminals open. Open `http://localhost:3000/allocation`. The frontend gateway defaults to Allocation on port 4001. If you change `ALLOCATION_PORT` in the root `.env`, match `ALLOCATION_API_URL` in `apps/react-web/.env` and restart both terminals.
+
+Stop any previously started standalone Allocation or Facilities terminals with Ctrl+C before restarting Platform. Occupied backend ports cause a clear startup failure; Platform never stops or reuses someone else's process. Backend output appears in the Platform terminal. Missing dependencies, unavailable databases or invalid configuration fail Platform startup and clean up any backends it already started. Operations and Agent have no runnable implementation yet, so they are not launched.
+
+For separately deployed services, set `UNISCHEDULE_LOCAL_SERVICES_ENABLED=false`. Repository discovery supports starting from the repository or Platform directory; for another working directory set `--unischedule.local-services.root=<absolute repository path>`. Node must be on PATH, or set `--unischedule.local-services.node=<absolute node executable>`.
+
+The normal backend still uses whichever search data source you configured (fixture by default); imported Platform records are a separate read-only view. This startup command does not enable live allocation or MongoDB persistence automatically.
+
+## Optional demonstration startup
 
 Install Node.js **22.12 or later**. Open a terminal at the repository root. Save any local work before switching branches. Stop old UniSchedule terminals with **Ctrl+C**, then use the branch containing this fix:
 

@@ -259,7 +259,6 @@ export default function AllocationExplorer() {
           </section>
         </div>
       </div>
-      <footer className={styles.pageFooter}><span>Room proposals only. Approval and application belong to the Platform workflow.</span><Link to="/">Back to timetable <ArrowRight size={14} aria-hidden="true" /></Link></footer>
     </main>
   </div>;
 }
