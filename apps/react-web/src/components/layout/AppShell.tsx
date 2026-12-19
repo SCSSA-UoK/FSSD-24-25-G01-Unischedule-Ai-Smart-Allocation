@@ -20,6 +20,7 @@ const groups: { label: string; items: NavigationItem[] }[] = [
   ] },
   { label: "TIMETABLE MANAGEMENT", items: [
     { label: "Timetable Explorer", to: "/timetable", icon: CalendarDays },
+    { label: "Manage sessions", to: "/manage-sessions", icon: ClipboardList },
     { label: "Programme & Modules", to: "/degree-timetables", icon: BookOpen },
     { label: "Simulations", to: "/simulations", icon: GitBranch },
   ] },
@@ -35,6 +36,7 @@ const groups: { label: string; items: NavigationItem[] }[] = [
 ];
 
 const names: Record<string, string> = {
+  "/manage-sessions": "Manage sessions",
   "/": "Dashboard",
   "/timetable": "Timetable Explorer",
   "/degree-timetables": "Programme & Modules",

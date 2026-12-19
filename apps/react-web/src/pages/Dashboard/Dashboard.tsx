@@ -505,6 +505,7 @@ export default function Home() {
         >
           Room &amp; day lookup
         </button>
+        <Link className="us-button" to="/manage-sessions">Manage sessions</Link>
         <Link to="/facilities">Facilities</Link>
         <Link to="/simulations">
           Simulations &amp; Conflicts

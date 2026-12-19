@@ -54,7 +54,7 @@
 .us-feature--normalized.us-feature-facilities > main > section.facilities-intro { display: none !important; }
 /* The two tab buttons in Timetable Explorer remain functional. Other pages are in the sidebar. */
 .us-feature-timetable > main > nav.tabs { margin-top: 0; margin-bottom: 20px; }
-.us-feature-timetable > main > nav.tabs > a { display: none !important; }
+.us-feature-timetable > main > nav.tabs > a:not([href="/manage-sessions"]) { display: none !important; }
 /* Remove repeated feature-level site headers, but keep Allocation's data source indicator. */
 .us-feature-allocation > div > main > section[class*="hero"],
 .us-feature-allocation-compare > div > main > section[class*="hero"],
