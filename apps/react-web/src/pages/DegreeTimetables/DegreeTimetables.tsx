@@ -388,6 +388,7 @@ export default function DegreeTimetablesPage() {
         </div>
       </section>
 
+      <Link className="us-button" to="/manage-sessions">Manage sessions</Link>
       {/* MAIN FILTERS */}
       <section
         className={styles.controls}

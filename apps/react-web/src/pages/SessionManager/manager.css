@@ -1,0 +1,29 @@
+.tm { color:#172c49; font-size:14px }
+.tm header,.tm footer,.tm-actions,.tm-tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.tm header { justify-content:space-between; margin-bottom:20px }
+.tm h1,.tm h2,.tm p { margin:0 }
+.tm h1 { font-size:clamp(26px,3vw,34px); letter-spacing:-.04em; margin:4px 0 }
+.tm p:not(.us-eyebrow) { color:#536882; line-height:1.6 }
+.tm-panel,.tm-dialog { background:white; border:1px solid #dce4ef; border-radius:16px; padding:20px; box-shadow:0 6px 22px #183e7108 }
+.tm-panel>p,.tm-dialog p { margin:12px 0 }
+.tm .tm-success { color:#09705b!important }
+.tm [role=alert],.tm .tm-danger { color:#ae2538!important }
+.tm .tm-remove { background:#b62336; color:white }
+.tm button:disabled { opacity:.6; cursor:wait }
+.tm-tools input { flex:1; min-width:170px }
+.tm article { display:grid; grid-template-columns:minmax(0,2fr) 1.25fr 1fr auto; align-items:center; gap:14px; padding:18px 0; border-top:1px solid #e6ebf3; overflow-wrap:anywhere }
+.tm article small { display:block; color:#526780; font-size:13px; margin-top:5px }
+.tm-dialog { color:inherit; width:min(620px,94vw); max-height:92dvh; margin:auto; padding:24px }
+.tm-dialog::backdrop { background:#12233d80 }
+.tm-dialog footer { justify-content:flex-end; margin-top:18px }
+.tm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:16px }
+.tm-full { grid-column:1/-1 }
+.tm label { display:grid; gap:6px; font-size:13px; font-weight:600; min-width:0 }
+.tm input:not([type=checkbox]),.tm select { color:inherit; background:white; font:inherit; font-weight:400; padding:10px; border:1px solid #ced8e5; border-radius:8px; min-height:41px; max-width:100%; box-sizing:border-box }
+.tm label input:not([type=checkbox]),.tm label select { width:100%; min-width:0 }
+.tm :focus-visible { outline:2px solid #475dd7; outline-offset:2px }
+.tm-people { max-height:116px; overflow:auto; padding:6px 0 }
+.tm-people label { display:flex; align-items:center; padding:5px; font-weight:400; cursor:pointer }
+.tm-people input { width:16px; height:16px }
+@media(max-width:1050px){.tm article{grid-template-columns:1fr 1fr}.tm-actions{justify-self:end}}
+@media(max-width:640px){.tm article,.tm-grid{grid-template-columns:1fr}.tm-actions{justify-self:start}.tm-tools input{flex-basis:100%}.tm-panel,.tm-dialog{padding:15px}}

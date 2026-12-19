@@ -1,3 +1,4 @@
+import SessionManager from "./pages/SessionManager/SessionManager";
 import { useEffect } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell, FeaturePage } from "./components/layout/AppShell";
@@ -13,6 +14,7 @@ import SavedRun from "./pages/Allocation/results/saved-run";
 import IntegrationPage from "./pages/Integration/IntegrationPage";
 
 const titles: Record<string,string> = {
+  "/manage-sessions": "Manage sessions",
   "/": "Academic Dashboard", "/timetable": "Timetable Explorer",
   "/degree-timetables": "Programme & Modules", "/simulations": "Simulations",
   "/facilities": "Campus Facilities", "/allocation": "Room Allocation",
@@ -36,6 +38,7 @@ export default function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Overview />} />
+        <Route path="manage-sessions" element={<SessionManager />} />
         <Route path="timetable" element={<FeaturePage feature="timetable" title="Timetable Explorer" description="Search lecturer timetables and view room schedules by day and year."><Dashboard /></FeaturePage>} />
         <Route path="degree-timetables" element={<FeaturePage feature="modules" title="Programme & Modules" description="Explore module timetables by programme or code, study year, semester and weekday."><DegreeTimetables /></FeaturePage>} />
         <Route path="simulations" element={<FeaturePage feature="simulations" title="Simulations" description="Create scheduling scenarios, preview proposed changes and inspect conflicts."><Simulations /></FeaturePage>} />
