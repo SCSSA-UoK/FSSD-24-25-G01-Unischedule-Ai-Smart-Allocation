@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { loadConfig } = require('../config/env');
 const { DisruptionModel } = require('../models/disruption');
 const { RecoveryCaseModel } = require('../models/recovery-case');
 const { ApprovalRecordModel } = require('../models/approval-record');
@@ -31,12 +32,21 @@ class Storage {
   }
 
   get isMongoConnected() {
-    return mongoose.connection && mongoose.connection.readyState === 1;
+    const connected = mongoose.connection && mongoose.connection.readyState === 1;
+    if (!connected && !loadConfig().allowInMemoryStorage) {
+      const error = new Error('Operations MongoDB is unavailable. In-memory storage is disabled in live mode.');
+      error.status = 503;
+      error.code = 'DATABASE_UNAVAILABLE';
+      throw error;
+    }
+    return connected;
   }
 
   async saveDisruption(disruption) {
+    // Check availability before changing the local cache.
+    const connected = this.isMongoConnected;
     this.disruptions.set(disruption.disruptionId, { ...disruption });
-    if (this.isMongoConnected) {
+    if (connected) {
       await DisruptionModel.findOneAndUpdate(
         { disruptionId: disruption.disruptionId },
         disruption,
@@ -87,8 +97,10 @@ class Storage {
   }
 
   async saveRecoveryRequest(request) {
+    // Check availability before changing the local cache.
+    const connected = this.isMongoConnected;
     this.recoveryRequests.set(request.caseId, { ...request });
-    if (this.isMongoConnected) {
+    if (connected) {
       await RecoveryCaseModel.findOneAndUpdate(
         { caseId: request.caseId },
         request,
@@ -176,9 +188,11 @@ class Storage {
   }
 
   async saveApprovalRecord(record) {
+    // Check availability before changing the local cache.
+    const connected = this.isMongoConnected;
     const entry = { ...record };
     this.approvalRecords.set(entry.decisionId, entry);
-    if (this.isMongoConnected) {
+    if (connected) {
       await ApprovalRecordModel.create(entry);
     }
     return entry;
@@ -205,9 +219,11 @@ class Storage {
   }
 
   async saveAuditLog(entry) {
+    // Check availability before changing the local cache.
+    const connected = this.isMongoConnected;
     const log = { ...entry };
     this.auditLogs.push(log);
-    if (this.isMongoConnected) {
+    if (connected) {
       await AuditLogModel.create(entry);
     }
     return log;
@@ -230,9 +246,11 @@ class Storage {
   }
 
   async saveNotification(notification) {
+    // Check availability before changing the local cache.
+    const connected = this.isMongoConnected;
     const entry = { ...notification };
     this.notifications.set(entry.notificationId, entry);
-    if (this.isMongoConnected) {
+    if (connected) {
       await NotificationModel.findOneAndUpdate(
         { notificationId: entry.notificationId },
         entry,
@@ -297,13 +315,15 @@ class Storage {
   }
 
   async clear() {
+    // Check availability before changing the local cache.
+    const connected = this.isMongoConnected;
     this.disruptions.clear();
     this.recoveryRequests.clear();
     this.approvalRecords.clear();
     this.notifications.clear();
     this.auditLogs = [];
     this.idempotencyRecords.clear();
-    if (this.isMongoConnected) {
+    if (connected) {
       await DisruptionModel.deleteMany({});
       await RecoveryCaseModel.deleteMany({});
       await ApprovalRecordModel.deleteMany({});

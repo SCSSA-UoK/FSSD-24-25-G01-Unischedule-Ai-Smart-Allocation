@@ -11,7 +11,11 @@ async function connectDb(config) {
     });
     console.log(`Connected to MongoDB database: ${dbName}`);
   } catch (error) {
-    console.warn(`MongoDB connection warning: ${error.message}. Running in memory fallback.`);
+    const message = 'Operations MongoDB connection failed. Check OPERATIONS_MONGODB_URI (or MONGODB_URI) and MongoDB availability.';
+    if (!config.allowInMemoryStorage) {
+      throw new Error(message);
+    }
+    console.warn(`${message} Using in-memory storage in explicit mock/test mode.`);
   }
 }
 

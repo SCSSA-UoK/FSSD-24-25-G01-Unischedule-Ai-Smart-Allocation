@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadConfig, ROOT_ENV_PATH } = require('../config/env');
+const { resolveJwtSecret } = require('../middleware/auth');
 
 function temporaryDirectory(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'operations-env-test-'));
@@ -27,9 +28,28 @@ test('root environment path is absolute and missing file uses service defaults',
   assert.equal(config.platformBaseUrl, 'http://localhost:8081');
   assert.equal(config.agentBaseUrl, 'http://localhost:8000');
   assert.equal(config.facilitiesBaseUrl, 'http://localhost:4002');
-  assert.equal(config.useMockClients, true);
+  assert.equal(config.useMockClients, false);
+  assert.equal(config.allowInMemoryStorage, false);
   assert.equal(config.jwtSecret, null);
   assert.equal(config.verifyAuthViaPlatform, false);
+  assert.equal(resolveJwtSecret(config), null);
+});
+
+test('MongoDB URI precedence and explicit mock/test modes', (t) => {
+  const envFile = path.join(temporaryDirectory(t), 'missing.env');
+  const config = (env) => loadConfig({ env, envFile });
+  assert.equal(config({ OPERATIONS_MONGODB_URI: 'mongodb://operations', MONGODB_URI: 'mongodb://shared' }).mongoUri, 'mongodb://operations');
+  assert.equal(config({ MONGODB_URI: 'mongodb://shared' }).mongoUri, 'mongodb://shared');
+  assert.equal(config({ OPERATIONS_MONGODB_URI: '', MONGODB_URI: 'mongodb://shared' }).mongoUri, 'mongodb://shared');
+  assert.equal(config({ OPERATIONS_DB: 'custom_operations' }).operationsDb, 'custom_operations');
+  assert.equal(config({ USE_MOCK_CLIENTS: 'true' }).useMockClients, true);
+  assert.equal(config({ USE_MOCK_CLIENTS: 'true' }).allowInMemoryStorage, true);
+  assert.equal(config({ USE_MOCK_CLIENTS: 'false' }).allowInMemoryStorage, false);
+  assert.equal(config({ USE_MOCK_CLIENTS: 'TRUE' }).useMockClients, false);
+  const testConfig = config({ NODE_ENV: 'test' });
+  assert.equal(testConfig.allowInMemoryStorage, true);
+  assert.equal(testConfig.useMockClients, false);
+  assert.equal(resolveJwtSecret(testConfig), null);
 });
 
 test('port validation accepts valid ports and rejects out-of-range values', async (t) => {

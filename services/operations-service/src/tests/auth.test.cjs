@@ -1,3 +1,8 @@
+// Existing endpoint suites use fixtures and in-memory storage explicitly.
+process.env.USE_MOCK_CLIENTS = 'true';
+process.env.OPERATIONS_JWT_SECRET = 'operations-test-only-secret-key';
+process.env.VERIFY_AUTH_VIA_PLATFORM = 'false';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');

@@ -25,7 +25,7 @@ function loadConfig({ env = process.env, envFile = ROOT_ENV_PATH } = {}) {
   return {
     port,
     timezone,
-    mongoUri: env.MONGODB_URI ?? 'mongodb://localhost:27017',
+    mongoUri: env.OPERATIONS_MONGODB_URI || env.MONGODB_URI || 'mongodb://localhost:27017',
     operationsDb: env.OPERATIONS_DB ?? 'operations_db',
     platformDb: env.PLATFORM_DB ?? 'platform_db',
     agentDb: env.AGENT_DB ?? 'agent_db',
@@ -34,7 +34,8 @@ function loadConfig({ env = process.env, envFile = ROOT_ENV_PATH } = {}) {
     platformBaseUrl: env.PLATFORM_BASE_URL ?? 'http://localhost:8081',
     agentBaseUrl: env.AGENT_BASE_URL ?? 'http://localhost:8000',
     facilitiesBaseUrl: env.FACILITIES_BASE_URL ?? 'http://localhost:4002',
-    useMockClients: (env.USE_MOCK_CLIENTS ?? 'true') === 'true',
+    useMockClients: env.USE_MOCK_CLIENTS === 'true',
+    allowInMemoryStorage: env.USE_MOCK_CLIENTS === 'true' || env.NODE_ENV === 'test',
     jwtSecret: env.OPERATIONS_JWT_SECRET || env.JWT_SECRET || null,
     verifyAuthViaPlatform: (env.VERIFY_AUTH_VIA_PLATFORM ?? 'false') === 'true'
   };
