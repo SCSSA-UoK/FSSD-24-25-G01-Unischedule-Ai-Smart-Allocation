@@ -36,7 +36,7 @@ npm.cmd ci --prefix services/facilities-service
 npm.cmd start --prefix services/facilities-service
 ```
 
-Facilities reads rooms from the existing MongoDB collection through the gateway. Registration, editing and deletion are disabled during this listing-only step. Operations and Python AI currently have documentation only; there is no executable startup command for them.
+Facilities reads rooms from the existing MongoDB collection through the gateway. The normal Atlas directory on port 3000 is read-only. Registration, editing and fixture-guarded deletion are available only through the explicitly opted-in isolated local CRUD demo, also on port 3000 in a separate run. From the repository root run `npm.cmd run dev:facilities-crud` after stopping the normal site. Stop it with `npm.cmd run stop:facilities-crud`. See [normal directory](../../services/facilities-service/README.md#normal-directory-atlas-read-only) and [isolated CRUD demo](../../services/facilities-service/README.md#isolated-local-crud-demo-synthetic-records-only). Operations and Python AI currently have documentation only; there is no executable startup command for them.
 
 ## Source structure and routes
 
@@ -55,9 +55,9 @@ Empty planned route folders in the source application were not implemented pages
 
 ## Backend requests and configuration
 
-The browser uses native Fetch and same-origin URLs. `/platform-api/*` reaches Platform `/api/*`. `/allocation/api/*` reaches the guarded Allocation gateway. `/api/facilities` reaches Facilities `GET /api/facilities`. Vite's development proxies target the Node gateway; production uses that gateway directly, so production never depends on Vite's development proxies. No MongoDB access or private connection variables are bundled in the browser.
+The browser uses native Fetch and same-origin URLs. `/platform-api/*` reaches Platform `/api/*`. `/allocation/api/*` reaches the guarded Allocation gateway. `/api/facilities` and `/api/facilities/:id` reach Facilities list/detail reads and guarded local create, update and delete operations. Vite's development proxies target the Node gateway; production uses that gateway directly, so production never depends on Vite's development proxies. No MongoDB access or private connection variables are bundled in the browser.
 
-Copy `.env.example` within this folder. `PLATFORM_API_URL`, `ALLOCATION_API_URL`, `ALLOCATION_API_TIMEOUT_MS`, `FACILITIES_API_URL`, `PORT`, `HOST` and `GATEWAY_PORT` are server configuration. Environment variables already set in the process take precedence. Do not use `VITE_` for passwords, private tokens or service secrets. The shared root environment is deliberately not loaded into the frontend process.
+Copy `.env.example` within this folder. `PLATFORM_API_URL`, `ALLOCATION_API_URL`, `ALLOCATION_API_TIMEOUT_MS`, `FACILITIES_API_URL`, `FACILITIES_EDIT_ENABLED`, `PORT`, `HOST` and `GATEWAY_PORT` are server configuration. Environment variables already set in the process take precedence. Do not use `VITE_` for passwords, private tokens or service secrets. The shared root environment is deliberately not loaded into the frontend process.
 
 Allocation preserves its original operation allowlist, ID/query validation, local HTTP or HTTPS origin restriction, 100 KiB request and 16 MiB response bounds, JSON checks, 1?30 second whole-request deadline, redirect rejection, trace/storage headers and safe stored-result link rewriting. It does not forward browser credentials to Allocation: the shared authenticated gateway contract remains unimplemented, as before migration. Platform preserves authorization and cookies for its existing security handling. This migration adds no login or approval bypass.
 

@@ -6,7 +6,7 @@
 
 Facilities describes campus spaces and whether their physical resources are usable. It owns rooms, laboratories, equipment, maintenance and restrictions. Spring Boot owns official and simulated bookings. A room can be physically usable while already booked; these are different checks.
 
-**Available now:** a minimal Express bootstrap with root `.env` loading, validated configuration, and a Mongoose connection to `FACILITIES_DB`. Startup performs a read-only MongoDB ping before listening. An insert-only Faculty of Science directory seed is available with `npm run seed:faculty`; see [directory data and verification](../../data/facilities/README.md). The read-only `GET /api/facilities` endpoint lists the existing collection for the React directory. Room writes and further API models remain **planned**.
+**Available now:** a minimal Express bootstrap with root `.env` loading, validated configuration, and a Mongoose connection to `FACILITIES_DB`. Startup performs a read-only MongoDB ping before listening. An insert-only Faculty of Science directory seed for the isolated demo is available with `npm run seed:faculty:local`; see [directory data and verification](../../data/facilities/README.md). The API supports `GET /api/facilities`, `GET /api/facilities/:id`, local-only `POST /api/facilities`, `PUT /api/facilities/:id`, and guarded `DELETE /api/facilities/:id`. Resource paths use the URL-encoded MongoDB string `_id`. Real deletion is blocked pending the Platform reference contract.
 
 ### Run the database connection bootstrap
 
@@ -20,6 +20,128 @@ npm --prefix .\services\facilities-service start
 ```
 
 Use `npm --prefix .\services\facilities-service run dev` for Node watch mode. The `.env` path is resolved from the service code, so it does not depend on the working directory. A successful startup logs the database name after ping, then the HTTP port. Failures print a sanitized category and exit with code 1. The listing is available at `http://127.0.0.1:4002/api/facilities`.
+
+### Normal directory (Atlas, read-only)
+
+Use separate PowerShell terminals from the repository root. The existing ignored root `.env` supplies the Atlas URI. These terminal-local overrides keep the normal service on 4002 and the website on 3000 (gateway 3100). Normal mode explicitly disables writes. Stop the isolated CRUD starter before launching normal mode because both modes use website port 3000 and gateway port 3100.
+
+**Terminal 1 — Facilities**
+
+```powershell
+$env:FACILITIES_EDIT_ENABLED = '0'
+$env:FACILITIES_DB = 'facilities_db'
+$env:FACILITIES_PORT = '4002'
+Remove-Item Env:FACILITIES_MONGODB_URI -ErrorAction SilentlyContinue
+Remove-Item Env:MONGODB_URI -ErrorAction SilentlyContinue
+npm.cmd start --prefix services/facilities-service
+```
+
+**Terminal 2 — React**
+
+```powershell
+$env:FACILITIES_EDIT_ENABLED = '0'
+$env:FACILITIES_API_URL = 'http://127.0.0.1:4002'
+$env:GATEWAY_PORT = '3100'
+npm.cmd run dev --prefix apps/react-web -- --host 127.0.0.1 --port 3000
+```
+
+Open `http://127.0.0.1:3000/facilities`. Listing and View Details are available when Atlas is reachable. All write buttons are disabled. Check the capability response without sending a mutation:
+
+```powershell
+(Invoke-WebRequest http://127.0.0.1:3000/api/facilities).Headers['X-Facilities-Edit-Enabled']
+```
+
+Expected value is `false`.
+
+### Isolated local CRUD demo (synthetic records only)
+
+The demo and normal Atlas directory use the same URL, `http://127.0.0.1:3000/facilities`, on separate runs. Stop the project's normal frontend and Facilities terminals with Ctrl+C before starting the demo. The starter checks ports 3000, 3100, 4402 and 4405 are free and never stops an existing process. Use `Get-NetTCPConnection -State Listen -LocalPort 3000,3100,4402,4405` to identify any conflicting listeners.
+
+**Start** (repository root, PowerShell):
+
+```powershell
+npm.cmd run dev:facilities-crud
+```
+
+This command discovers the cached Windows MongoDB executable (or `mongod` on PATH), starts a standalone MongoDB on 27018 with a persistent directory in the Windows temporary directory, selects `facilities_test_crud_manual`, starts the reference fixture on 4405, Facilities backend on 4402, and React/gateway on 3000/3100. It explicitly opts into local development writes and probes the list and encoded room detail at all three HTTP layers before reporting readiness. Backend port 4002 remains read-only. No existing `.env` files are edited.
+
+If MongoDB is installed elsewhere, specify its executable:
+
+```powershell
+npm.cmd run dev:facilities-crud -- --mongod 'C:\path\to\mongod.exe'
+```
+
+If a standalone local MongoDB is already running on 27018 with your previous isolated data (including `TEST A1`), explicitly reuse it and its database:
+
+```powershell
+npm.cmd run dev:facilities-crud -- --reuse-mongo --db facilities_test_edit_manual
+```
+
+The starter verifies standalone topology and requires a `facilities_test_*` name. It does not start or stop a reused MongoDB process. Supply only an isolated local test database name. When you stop and start with the same database and MongoDB data directory, synthetic rooms persist.
+
+**Load the existing Faculty of Science directory (optional)**
+
+From another repository-root PowerShell terminal, while the local MongoDB is running:
+
+```powershell
+npm.cmd run seed:faculty:local --prefix services/facilities-service -- facilities_test_edit_manual
+```
+
+For a fresh demo using the starter's default database, replace the last argument with `facilities_test_crud_manual`. The local-only seed verifies the standalone loopback target and never loads Atlas configuration. It inserts only missing directory records and retains synthetic rooms and edited values. Refresh the browser after seeding.
+
+**Try the workflow**
+
+1. Open `http://127.0.0.1:3000/facilities`. The banner identifies the isolated writable test database and synthetic reference fixture.
+2. Open View Details for `TEST A1` if it already exists or register a new synthetic room with code `TEST FREE`, a name and building `TEST`. The list and details use the encoded MongoDB string `_id` (for example `local%3Atest%20A1`).
+3. Edit capacity to 42 and save. Reload the page, then stop and start the same demo configuration to verify persistence.
+4. To delete the newly registered `TEST FREE`, open Delete, cancel once to verify the room stays, and then confirm. The fixture authorizes only recognized synthetic test identities. `TEST REFERENCED` produces 409; `TEST INCONCLUSIVE` or an unavailable fixture produces 503. These are fabricated reference answers, never live Platform authorization. Legacy synthetic identities such as `local:test A1` have no affirmative fixture answer and therefore cannot be deleted through the guarded endpoint.
+
+**Stop** (from the starter terminal with Ctrl+C, or from another repository terminal):
+
+```powershell
+npm.cmd run stop:facilities-crud
+```
+
+The starter stops its own frontend, backend, fixture and MongoDB if it launched one. If it reused a local MongoDB, that process stays running. It keeps the synthetic data directory. Wait for the stop confirmation, then use the two Normal directory terminals above to return to Atlas read-only mode on port 3000. The normal commands explicitly use `FACILITIES_EDIT_ENABLED=0` and `FACILITIES_API_URL=http://127.0.0.1:4002`.
+
+**Troubleshooting View Details**
+
+If View Details reports an outdated backend, check both HTTP layers directly using an existing room `_id`:
+
+```powershell
+$roomId = [uri]::EscapeDataString('local:test A1')
+Invoke-WebRequest "http://127.0.0.1:4402/api/facilities/$roomId"
+Invoke-WebRequest "http://127.0.0.1:3000/api/facilities/$roomId"
+```
+
+A current service returns 200 with the original string `_id` (or 404 if the room does not exist). The previous edit-only service returned 405 for this route, which the earlier gateway surfaced as a generic directory 502. Stop the outdated project's terminal and start the current CRUD starter to resolve that mismatch.
+
+### API behavior and deletion boundary
+
+| Method and path | Behavior |
+| --- | --- |
+| GET `/api/facilities` | List existing rooms, 200 |
+| GET `/api/facilities/:id` | Read one room by string `_id`, 200 or 404 |
+| POST `/api/facilities` | Create a validated synthetic room, 201 |
+| PUT `/api/facilities/:id` | Apply only supplied editable fields, 200 |
+| DELETE `/api/facilities/:id` | Confirm removal, 200 with `_id` and `deleted: true` |
+
+New rooms receive stable `facility:<uuid>` MongoDB IDs and separate `room:<uuid>` directory IDs. Room code edits retain both. Unknown capacity is null. The service verifies the selected database and standalone MongoDB topology before enabling writes. A normalized code key has a partial unique index created only on the explicitly enabled local `facilities_test_*` database. Existing records are checked with the same normalizer, without backfilling Atlas or its indexes. Requests with invalid fields produce 400, missing rooms 404, duplicate codes or confirmed references 409, and unavailable or inconclusive deletion checks 503. Disabled writes produce 403 at both servers. Shared and production writes require separately agreed authentication and role authorization before future enablement.
+
+Platform currently exposes `GET /api/rooms/{roomCode}/schedule` and `GET /api/reference-sessions?roomCode=...` in `ReferenceDataController`. `ReferenceDataService.findSessions` filters the literal `roomCode` and caps results at 500. These historical reference sessions do not provide a complete authoritative active-booking check, a stable Facilities-to-Platform room identity across code edits, or transactional coordination with concurrent session/simulation changes. An empty response cannot authorize deletion. Real deletion therefore always returns 503 until Platform supplies a complete active-reference API with an agreed stable identifier and a concurrency-safe reservation or coordinated deletion protocol. The demo fixture is deliberately separate from this missing live contract.
+
+### Automated checks
+
+```powershell
+npm.cmd test --prefix services/facilities-service
+npm.cmd test --prefix apps/react-web
+npm.cmd run build --prefix apps/react-web
+npm.cmd run test:facilities-browser --prefix apps/react-web
+$env:FACILITIES_TEST_MONGOD = "$env:USERPROFILE\.cache\mongodb-binaries\mongod-x64-win32-7.0.24.exe"
+node --test apps/react-web/tests/facilities-edit.integration.cjs
+```
+
+The integration test creates a temporary standalone MongoDB and isolated services, exercises synthetic browser CRUD, verifies persistence after reload and service restart, tests the reference fixture and write guards, then closes the services and removes its own test directory.
 
 Keep the original handover references: [team ownership](../../docs/01-team-ownership.md), [service interfaces](../../docs/04-service-interfaces.md), and [OpenAPI guidance](../../contracts/openapi/README.md).
 

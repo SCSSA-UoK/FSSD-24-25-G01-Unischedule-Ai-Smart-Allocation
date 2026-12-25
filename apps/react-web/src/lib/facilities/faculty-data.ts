@@ -12,7 +12,8 @@ export type Facility = {
   notes?: string;
 };
 
-export const normalizeRoomCode = (value: string) => value.toLowerCase().replace(/[\s-]+/g, "");
+import { normalizeRoomCode } from "../../../../../shared/room-code.mjs";
+export { normalizeRoomCode };
 
 export function matchesFacilitySearch(room: Facility, search: string): boolean {
   const term = search.trim().toLowerCase();

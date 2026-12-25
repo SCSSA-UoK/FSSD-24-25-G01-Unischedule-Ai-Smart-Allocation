@@ -28,7 +28,7 @@ async function startServer() {
   let server;
   try {
     server = await new Promise((resolve, reject) => {
-      const listener = createApp().listen(config.port);
+      const listener = createApp({ editEnabled: config.editEnabled, referenceFixtureUrl: config.referenceFixtureUrl }).listen(config.port, config.editEnabled ? '127.0.0.1' : undefined);
       listener.once('error', reject);
       listener.once('listening', () => {
         listener.removeListener('error', reject);

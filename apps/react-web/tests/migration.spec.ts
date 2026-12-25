@@ -24,6 +24,7 @@ const testRooms = [
 
 test("Facilities lists API rooms, retains filters and disables writes", async ({ page }) => {
   await page.route("**/api/facilities", route => route.fulfill({ json: testRooms }));
+  await page.route("**/api/facilities/mongo-b", route => route.fulfill({ json: testRooms[1] }));
   await page.goto("/facilities");
   await page.getByLabel("Search rooms").fill("303");
   await expect(page.getByRole("button", { name: /View details for/ })).toHaveCount(2);
@@ -59,6 +60,25 @@ test("Facilities shows loading, an error, retry, and empty directory", async ({ 
   fail = false;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No facilities have been recorded.")).toBeVisible();
+});
+
+test("Facilities detail retries an outdated backend using the encoded MongoDB identity", async ({ page }) => {
+  const room = { ...testRooms[0], _id: "local:test A1", id: "synthetic-1", code: "TEST A1", notes: "Synthetic note" };
+  let outdated = true;
+  await page.route("**/api/facilities", route => route.fulfill({ json: [room] }));
+  await page.route("**/api/facilities/local%3Atest%20A1", route => outdated
+    ? route.fulfill({ status: 502, json: { message: "The Facilities backend does not support room details. Restart the Facilities service with the current branch, then retry." } })
+    : route.fulfill({ json: room }));
+  await page.goto("/facilities");
+  await page.getByRole("button", { name: "View details for TEST A1" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("Restart the Facilities service");
+  outdated = false;
+  await dialog.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog).toContainText("local:test A1");
+  await expect(dialog).toContainText("synthetic-1");
+  await expect(dialog).toContainText("Synthetic note");
+  await expect(dialog.getByRole("button", { name: "Edit", exact: true })).toBeDisabled();
 });
 
 test("a failed Platform request leaves navigation and Facilities usable", async ({ page }) => {

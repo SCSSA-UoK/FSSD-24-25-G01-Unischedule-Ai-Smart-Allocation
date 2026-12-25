@@ -4,27 +4,25 @@
 
 ## Page source and editing
 
-The `/facilities` page reads the existing MongoDB `facilities` collection through the React gateway and Facilities service. Registration, editing and deletion are disabled for this listing-only step.
+The `/facilities` page reads the existing MongoDB `facilities` collection through the React gateway and Facilities service. The normal Atlas directory is read-only. Synthetic CRUD is available only in the explicitly configured [isolated local test database](../../services/facilities-service/README.md#isolated-local-crud-demo-synthetic-records-only), with deletion guarded by a synthetic reference fixture.
 
 New directory records have `capacity: null`, `status: "Unknown"`, and an empty equipment list. Unknown types are `null`. Unknown floors remain blank. The UI displays explicit unconfirmed labels. No production allocation logic consumes this directory; its capacity helper rejects unknown capacities for minimum-seat requests.
 
-## MongoDB seed
+## Load the directory into the isolated local demo
 
-From the repository root in PowerShell, using the existing ignored root `.env`:
+Start the isolated Facilities CRUD demo and keep its MongoDB running on port 27018. From the repository root in PowerShell, run the local-only seed with the explicit test database name. For the existing reused demo:
 
 ```powershell
-npm --prefix .\services\facilities-service run seed:faculty
-npm --prefix .\services\facilities-service run seed:faculty
-npm --prefix .\services\facilities-service start
-# In a separate terminal:
-npm --prefix .\apps\react-web run dev
+npm.cmd run seed:faculty:local --prefix services/facilities-service -- facilities_test_edit_manual
 ```
 
-Open `http://localhost:3000/facilities`. The frontend requires the Facilities backend to show this directory.
+For a fresh demo started with `npm.cmd run dev:facilities-crud`, use `facilities_test_crud_manual` instead. Open or refresh `http://127.0.0.1:3000/facilities` to see the records through the live API.
 
-The seed uses the existing Mongoose connection and ping, selects `FACILITIES_DB`, and upserts the `facilities` collection by full room code with `$setOnInsert`. Deterministic inserted identifiers prevent concurrent duplicate inserts. A second successful run reports `0 inserted; 15 official rooms present`. Existing official-code documents, admin edits, statuses, capacities, user rooms and identifiers are preserved.
+This command connects only to the standalone loopback MongoDB at 127.0.0.1:27018 and requires a `facilities_test_*` name. It does not load the root `.env` or use its Atlas connection.
 
-The original nine demos existed only in frontend source. If matching codes are found in MongoDB, the seed reports their count and preserves them for reference/booking review. It never clears a collection, deletes a pre-existing room, or transfers a booking to a real room. There is no existing room/booking model from which to establish safe deletion of such documents.
+The seed uses `$setOnInsert` for missing rooms. It recognizes stable MongoDB and directory IDs, the original room code and its normalized code. Repeating the command preserves existing records, including edited codes, notes, statuses and capacities. New directory rooms have deterministic `faculty-science:<code>` string IDs, directory IDs equal to the original code, unknown capacity (`null`), and the supplied notes. A second run on a complete directory reports `0 inserted; 15 official rooms present`.
+
+Existing synthetic rooms and original demo-code records remain. The seed never clears a collection, removes rooms, or changes booking references.
 
 ## Checks
 
