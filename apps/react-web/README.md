@@ -31,12 +31,12 @@ Use installed Maven: the repository's Windows `mvnw.cmd` wrapper file is empty. 
 npm.cmd ci --prefix services/allocation-service
 npm.cmd start --prefix services/allocation-service
 
-# Independently available Facilities backend (not used by the reference directory yet).
+# Facilities room directory.
 npm.cmd ci --prefix services/facilities-service
 npm.cmd start --prefix services/facilities-service
 ```
 
-Facilities remains the existing reference directory with browser-session registration, editing and deletion. Changes reset on reload. Capacities and status start unknown. Starting the Facilities backend does not turn this directory into a persisted CRUD client. Operations and Python AI currently have documentation only; there is no executable startup command for them.
+Facilities reads rooms from the existing MongoDB collection through the gateway. The normal Atlas directory on port 3000 is read-only. Registration, editing and fixture-guarded deletion are available only through the explicitly opted-in isolated local CRUD demo, also on port 3000 in a separate run. From the repository root run `npm.cmd run dev:facilities-crud` after stopping the normal site. Stop it with `npm.cmd run stop:facilities-crud`. See [normal directory](../../services/facilities-service/README.md#normal-directory-atlas-read-only) and [isolated CRUD demo](../../services/facilities-service/README.md#isolated-local-crud-demo-synthetic-records-only). Operations and Python AI currently have documentation only; there is no executable startup command for them.
 
 ## Source structure and routes
 
@@ -45,7 +45,7 @@ Facilities remains the existing reference directory with browser-session registr
 - `src/pages/Dashboard`: `/`, including lecturer directory/timetables and room/day lookup.
 - `src/pages/DegreeTimetables`: `/degree-timetables`, weekly/list views and provisional programme/module classification.
 - `src/pages/Simulations`: `/simulations`, scenario creation, moves, undo, preview and conflict reports.
-- `src/pages/Facilities`: `/facilities`, directory, forms, details and reference-data warnings.
+- `src/pages/Facilities`: `/facilities`, directory, filters, details and request states.
 - `src/pages/Allocation`: `/allocation`, `/allocation/compare`, `/allocation/analytics`, `/allocation/results` and `/allocation/results/:runId`; feature-owned components, validators and CSS Modules. The home dashboard includes its Allocation overview and navigation.
 - `src/components/SessionCard.tsx`: reusable lecturer and room session display using a typed `session` prop.
 - `src/types`, `src/lib`, `src/styles`: shared data types, directory adapter and original CSS.
@@ -55,9 +55,9 @@ Empty planned route folders in the source application were not implemented pages
 
 ## Backend requests and configuration
 
-The browser uses native Fetch and same-origin URLs. `/platform-api/*` reaches Platform `/api/*`. `/allocation/api/*` reaches the guarded Allocation gateway. Vite's development proxies target the Node gateway; production uses that gateway directly, so production never depends on Vite's development proxies. No MongoDB access or private connection variables are bundled in the browser.
+The browser uses native Fetch and same-origin URLs. `/platform-api/*` reaches Platform `/api/*`. `/allocation/api/*` reaches the guarded Allocation gateway. `/api/facilities` and `/api/facilities/:id` reach Facilities list/detail reads and guarded local create, update and delete operations. Vite's development proxies target the Node gateway; production uses that gateway directly, so production never depends on Vite's development proxies. No MongoDB access or private connection variables are bundled in the browser.
 
-Copy `.env.example` within this folder. `PLATFORM_API_URL`, `ALLOCATION_API_URL`, `ALLOCATION_API_TIMEOUT_MS`, `PORT`, `HOST` and `GATEWAY_PORT` are server configuration. Environment variables already set in the process take precedence. Do not use `VITE_` for passwords, private tokens or service secrets. The shared root environment is deliberately not loaded into the frontend process.
+Copy `.env.example` within this folder. `PLATFORM_API_URL`, `ALLOCATION_API_URL`, `ALLOCATION_API_TIMEOUT_MS`, `FACILITIES_API_URL`, `FACILITIES_EDIT_ENABLED`, `PORT`, `HOST` and `GATEWAY_PORT` are server configuration. Environment variables already set in the process take precedence. Do not use `VITE_` for passwords, private tokens or service secrets. The shared root environment is deliberately not loaded into the frontend process.
 
 Allocation preserves its original operation allowlist, ID/query validation, local HTTP or HTTPS origin restriction, 100 KiB request and 16 MiB response bounds, JSON checks, 1?30 second whole-request deadline, redirect rejection, trace/storage headers and safe stored-result link rewriting. It does not forward browser credentials to Allocation: the shared authenticated gateway contract remains unimplemented, as before migration. Platform preserves authorization and cookies for its existing security handling. This migration adds no login or approval bypass.
 

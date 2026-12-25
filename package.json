@@ -3,6 +3,8 @@
   "private": true,
   "engines": { "node": ">=22.12.0" },
   "scripts": {
+    "dev:facilities-crud": "node tools/start-facilities-crud.cjs",
+    "stop:facilities-crud": "node tools/start-facilities-crud.cjs --stop",
     "dev:allocation": "node tools/start-allocation.cjs",
     "check:allocation": "node tools/check-allocation.cjs",
     "test:allocation-tools": "node --test tools/tests/*.test.cjs",

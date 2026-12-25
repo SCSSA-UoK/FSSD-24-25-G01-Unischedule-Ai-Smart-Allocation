@@ -5,7 +5,36 @@ const os = require('node:os');
 const fs = require('node:fs');
 const mongoose = require('mongoose');
 const { loadConfig, ROOT_ENV_PATH } = require('../config/env');
-const { databaseErrorMessage } = require('../config/database');
+const { connectDatabase, databaseErrorMessage } = require('../config/database');
+
+test('room editing requires explicit local development and an isolated test database', () => {
+  const envFile = path.join(os.tmpdir(), 'missing-facilities-edit-test-env');
+  const valid = { NODE_ENV: 'development', FACILITIES_EDIT_ENABLED: '1', FACILITIES_MONGODB_URI: 'mongodb://127.0.0.1:27018', FACILITIES_DB: 'facilities_test_edit', FACILITIES_PORT: '4402' };
+  assert.equal(loadConfig({ env: { ...valid }, envFile }).editEnabled, true);
+  assert.equal(loadConfig({ env: { ...valid, FACILITIES_EDIT_ENABLED: '0' }, envFile }).editEnabled, false);
+  assert.equal(loadConfig({ env: { ...valid, FACILITIES_REFERENCE_FIXTURE_URL: 'http://127.0.0.1:4405' }, envFile }).referenceFixtureUrl, 'http://127.0.0.1:4405');
+  assert.throws(() => loadConfig({ env: { ...valid, FACILITIES_REFERENCE_FIXTURE_URL: 'https://example.invalid' }, envFile }), /reference fixture/);
+  assert.throws(() => loadConfig({ env: { ...valid, FACILITIES_PORT: '4002' }, envFile }), /reserved/);
+  for (const invalid of [
+    { NODE_ENV: 'production' }, { NODE_ENV: undefined }, { FACILITIES_DB: 'facilities_db' },
+    { FACILITIES_MONGODB_URI: 'mongodb+srv://example.invalid' },
+    { FACILITIES_MONGODB_URI: 'mongodb://127.0.0.1:27018/?replicaSet=remote' },
+    { FACILITIES_MONGODB_URI: 'mongodb://remote.example.invalid:27018' },
+    { FACILITIES_MONGODB_URI: undefined, MONGODB_URI: 'mongodb://127.0.0.1:27018' },
+  ]) assert.throws(() => loadConfig({ env: { ...valid, ...invalid }, envFile }), /editing requires/);
+});
+
+test('isolated writes reject replica sets before creating a unique index', async (t) => {
+  const previous = mongoose.connection.db;
+  t.after(() => { mongoose.connection.db = previous; });
+  t.mock.method(mongoose, 'connect', async () => {});
+  mongoose.connection.db = {
+    databaseName: 'facilities_test_edit',
+    async command(command) { return command.hello ? { isWritablePrimary: true, setName: 'remote' } : { ok: 1 }; },
+    collection() { assert.fail('Replica set must not have an index created'); },
+  };
+  await assert.rejects(connectDatabase({ uri: 'mongodb://127.0.0.1:27018', dbName: 'facilities_test_edit', editEnabled: true }), /standalone test database/);
+});
 
 test('configuration validates required values, defaults and process overrides', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'facilities-config-'));
@@ -78,6 +107,8 @@ test('startup connects with dbName, pings before HTTP, and never listens on fail
   t.mock.method(console, 'log', (message) => logs.push(message));
   t.mock.method(console, 'error', (message) => logs.push(message));
   process.env.MONGODB_URI = 'mongodb://localhost:27017';
+  process.env.FACILITIES_MONGODB_URI = 'mongodb://127.0.0.1:27017';
+  process.env.FACILITIES_EDIT_ENABLED = '0';
   process.env.FACILITIES_DB = 'startup_test';
   process.env.FACILITIES_PORT = '4002';
   t.mock.method(mongoose, 'connect', async (_uri, options) => {
@@ -122,7 +153,7 @@ test('startup connects with dbName, pings before HTTP, and never listens on fail
     for (const fn of process.listeners('SIGINT')) if (!beforeInt.includes(fn)) process.removeListener('SIGINT', fn);
     for (const fn of process.listeners('SIGTERM')) if (!beforeTerm.includes(fn)) process.removeListener('SIGTERM', fn);
     mongoose.connection.db = originalDb;
-    for (const key of ['MONGODB_URI', 'FACILITIES_DB', 'FACILITIES_PORT']) {
+    for (const key of ['MONGODB_URI', 'FACILITIES_MONGODB_URI', 'FACILITIES_EDIT_ENABLED', 'FACILITIES_DB', 'FACILITIES_PORT']) {
       if (previousEnv[key] === undefined) delete process.env[key];
       else process.env[key] = previousEnv[key];
     }
