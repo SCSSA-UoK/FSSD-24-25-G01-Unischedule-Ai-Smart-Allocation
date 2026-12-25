@@ -8,6 +8,23 @@ import { forward } from "./allocation";
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
+  app.all("/api/facilities", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (req.method !== "GET") { res.set("Allow", "GET").status(405).json({ message: "Only room listing is available." }); return; }
+    let target: URL;
+    try {
+      const origin = new URL(process.env.FACILITIES_API_URL || "http://127.0.0.1:4002");
+      if (!["http:", "https:"].includes(origin.protocol) || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) throw Error();
+      target = new URL("/api/facilities", origin);
+    } catch { res.status(500).json({ message: "The facilities connection is not configured correctly." }); return; }
+    try {
+      const upstream = await fetch(target, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) });
+      if (!upstream.ok || !upstream.headers.get("content-type")?.includes("application/json")) throw Error();
+      const rooms: unknown = await upstream.json();
+      if (!Array.isArray(rooms)) throw Error();
+      res.json(rooms);
+    } catch { res.status(502).json({ message: "The facilities directory is unavailable. Please try again." }); }
+  });
   app.use("/allocation/api", async (req, res) => {
     if (!["GET", "POST"].includes(req.method)) { res.status(405).json({ code: "METHOD_NOT_ALLOWED", message: "Use GET or POST." }); return; }
     const controller = new AbortController();

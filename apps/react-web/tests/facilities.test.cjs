@@ -14,7 +14,10 @@ const adapter = new Module(filename, module);
 adapter.filename = filename;
 adapter.paths = module.paths;
 adapter._compile(compiled, filename);
-const { facultyFacilities, matchesFacilitySearch, hasMinimumCapacity } = adapter.exports;
+const { matchesFacilitySearch, hasMinimumCapacity } = adapter.exports;
+const facultyFacilities = require('../../../data/facilities/faculty-science-rooms.json').map((room) => ({
+  ...room, capacity: null, status: 'Unknown', equipment: [],
+}));
 
 test('directory search matches repeated room numbers, names, spaces and hyphens', () => {
   const codes = (search) => facultyFacilities.filter((room) => matchesFacilitySearch(room, search)).map((room) => room.code);

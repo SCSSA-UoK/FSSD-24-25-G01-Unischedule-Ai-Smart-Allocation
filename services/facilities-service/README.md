@@ -6,7 +6,7 @@
 
 Facilities describes campus spaces and whether their physical resources are usable. It owns rooms, laboratories, equipment, maintenance and restrictions. Spring Boot owns official and simulated bookings. A room can be physically usable while already booked; these are different checks.
 
-**Available now:** a minimal Express bootstrap with root `.env` loading, validated configuration, and a Mongoose connection to `FACILITIES_DB`. Startup performs a read-only MongoDB ping before listening. An insert-only Faculty of Science directory seed is available with `npm run seed:faculty`; see [directory data and verification](../../data/facilities/README.md). Room models, application endpoints and live UI integration remain **planned**.
+**Available now:** a minimal Express bootstrap with root `.env` loading, validated configuration, and a Mongoose connection to `FACILITIES_DB`. Startup performs a read-only MongoDB ping before listening. An insert-only Faculty of Science directory seed is available with `npm run seed:faculty`; see [directory data and verification](../../data/facilities/README.md). The read-only `GET /api/facilities` endpoint lists the existing collection for the React directory. Room writes and further API models remain **planned**.
 
 ### Run the database connection bootstrap
 
@@ -19,7 +19,7 @@ npm --prefix .\services\facilities-service install
 npm --prefix .\services\facilities-service start
 ```
 
-Use `npm --prefix .\services\facilities-service run dev` for Node watch mode. The `.env` path is resolved from the service code, so it does not depend on the working directory. A successful startup logs the database name after ping, then the HTTP port. Failures print a sanitized category and exit with code 1. No application endpoints are implemented yet.
+Use `npm --prefix .\services\facilities-service run dev` for Node watch mode. The `.env` path is resolved from the service code, so it does not depend on the working directory. A successful startup logs the database name after ping, then the HTTP port. Failures print a sanitized category and exit with code 1. The listing is available at `http://127.0.0.1:4002/api/facilities`.
 
 Keep the original handover references: [team ownership](../../docs/01-team-ownership.md), [service interfaces](../../docs/04-service-interfaces.md), and [OpenAPI guidance](../../contracts/openapi/README.md).
 

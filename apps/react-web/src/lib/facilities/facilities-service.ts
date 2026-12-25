@@ -1,6 +1,9 @@
-import { facultyFacilities, type Facility } from "./faculty-data";
+import type { Facility } from "./faculty-data";
 
-// Replace this data-access function when the facilities backend is available.
-export function getFacilities(): Facility[] {
-  return facultyFacilities.map((facility) => ({ ...facility, equipment: [...facility.equipment] }));
+export async function getFacilities(signal?: AbortSignal): Promise<Facility[]> {
+  const response = await fetch("/api/facilities", { signal, cache: "no-store" });
+  if (!response.ok) throw new Error("Facilities request failed.");
+  const rooms: unknown = await response.json();
+  if (!Array.isArray(rooms)) throw new Error("Invalid facilities response.");
+  return rooms;
 }
