@@ -60,3 +60,4 @@
   .facilities-directory-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
   .facilities-room-fields { grid-template-columns: minmax(0, 1fr); }
 }
+.facilities-edit-fields { border: 0; margin: 0; padding: 0; min-width: 0; }

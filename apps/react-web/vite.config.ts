@@ -7,6 +7,6 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-    server: { proxy: { "/platform-api": { target }, "/allocation/api": { target } } },
+    server: { proxy: { "/platform-api": { target }, "/allocation/api": { target }, "/api/facilities": { target } } },
   };
 });

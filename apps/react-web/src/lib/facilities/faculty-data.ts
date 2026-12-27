@@ -1,6 +1,5 @@
-import rooms from "../../../../../data/facilities/faculty-science-rooms.json";
-
 export type Facility = {
+  _id: string;
   id: string;
   code: string;
   name: string;
@@ -13,17 +12,8 @@ export type Facility = {
   notes?: string;
 };
 
-// User-supplied Faculty of Science directory. No capacities or live status verified.
-export const facultyFacilities: Facility[] = rooms.map((room) => ({
-  ...room,
-  id: room.code,
-  type: room.type as Facility["type"],
-  capacity: null,
-  status: "Unknown",
-  equipment: [],
-}));
-
-export const normalizeRoomCode = (value: string) => value.toLowerCase().replace(/[\s-]+/g, "");
+import { normalizeRoomCode } from "../../../../../shared/room-code.mjs";
+export { normalizeRoomCode };
 
 export function matchesFacilitySearch(room: Facility, search: string): boolean {
   const term = search.trim().toLowerCase();
