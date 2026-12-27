@@ -3,7 +3,28 @@ import { Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import type { ReferenceSession } from "../DegreeTimetables/degree-filter";
 import "./manager.css";
 
-type Session = ReferenceSession & { id: string; editVersion?: number };
+type Session = ReferenceSession & { id: string; editVersion?: number;
+  registeredStudents?: number | null;
+  requiredFacilities?: string[] | null;
+  requiredWorkingComputers?: number | null;
+  studentGroupIds?: string[] | null;
+};
+
+function AllocationSummary({ session: s }: { session: Session }) {
+  const review: string[] = [];
+  if (s.registeredStudents == null) review.push("enrolment");
+  if (s.requiredWorkingComputers == null) review.push("computers");
+  if (s.requiredFacilities == null) review.push("equipment");
+  if (!s.studentGroupIds?.length) review.push("group ID");
+  else if (s.studentGroupIds.length > 1) review.push("multiple groups");
+  if (!s.reportedLecturerIds?.length) review.push("lecturer ID");
+  else if (s.reportedLecturerIds.length > 1) review.push("multiple lecturers");
+  return <>
+    <small>{s.registeredStudents ?? "?"} students · {s.requiredWorkingComputers ?? "?"} computers · {s.requiredFacilities?.join(", ") ?? "Equipment unknown"}{s.requiredFacilities?.length === 0 && "No equipment required"}</small>
+    {!!s.studentGroupIds?.length && <small>{s.studentGroupIds.join(", ")}</small>}
+    {review.length > 0 && <small className="tm-review">Allocation review needed — {review.join(", ")}</small>}
+  </>;
+}
 type Person = { id: string; displayName?: string; name?: string };
 type Action = { mode: "add" } | { mode: "edit" | "delete"; session: Session };
 const api = "/platform-api/reference-sessions";
@@ -11,7 +32,7 @@ const days = ["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUN
 const pretty = (d?: string | null) => d ? d[0] + d.slice(1).toLowerCase() : "Unknown";
 const slot = (s: Session) => pretty(s.dayOfWeek) + " " + (s.startTime || "").slice(0,5) + " – " + (s.endTime || "").slice(0,5);
 const name = (p: Person) => p.displayName || p.name || p.id;
-const label = (s: Session) => [s.moduleTitle, s.moduleCodes?.join(" "), s.roomCode, s.group,
+const label = (s: Session) => [s.moduleTitle, s.moduleCodes?.join(" "), s.roomCode, s.group, s.studentGroupIds?.join(" "), s.requiredFacilities?.join(" "),
   s.reportedLecturerNames?.join(" "), s.academicYear, s.semester, s.sessionType, s.originalSessionId].join(" ").toLowerCase();
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T[]> {
@@ -75,7 +96,7 @@ export default function SessionManager() {
         {!visible.length && <p>No sessions match. Clear your filters or add a session.</p>}
         {visible.map(s=><article key={s.id}>
           <div><strong>{s.moduleTitle || "Untitled session"}</strong><small>{s.moduleCodes?.join(" / ")} · {s.sessionType} {s.group}</small>
-            <small>{s.reportedLecturerNames?.join(", ") || "Lecturer unassigned"}</small></div>
+            <small>{s.reportedLecturerNames?.join(", ") || "Lecturer unassigned"}</small><AllocationSummary session={s}/></div>
           <div><strong>{slot(s)}</strong><small>{s.roomCode || "Room unassigned"}</small></div>
           <div>Year {s.yearOfStudy || "—"}<small>{s.academicYear} · {s.semester}</small></div>
           <div className="tm-actions">
@@ -100,6 +121,7 @@ function Editor({action, people, rows, close, saved}: {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [ids,setIds] = useState(s?.reportedLecturerIds ?? []);
+  const [none, setNone] = useState(s?.requiredFacilities?.length === 0);
   const [filter,setFilter] = useState("");
   useEffect(()=>{
     const el = dialog.current!;
@@ -115,8 +137,13 @@ function Editor({action, people, rows, close, saved}: {
       setError("End time must be after start time."); return;
     }
     const fields = Object.fromEntries(data);
+    const tokens = (field: string) => val(field) ? val(field).split(",").map(v => v.trim()) : null;
+    const count = (field: string) => val(field) ? Number(val(field)) : null;
     const body = deleting ? undefined : JSON.stringify({...fields, yearOfStudy:Number(val("yearOfStudy")),
-      moduleCodes:val("moduleCodes").split(",").map(c=>c.trim()).filter(Boolean), reportedLecturerIds:ids});
+      moduleCodes:val("moduleCodes").split(",").map(c=>c.trim()).filter(Boolean), reportedLecturerIds:ids,
+      registeredStudents:count("registeredStudents"), requiredWorkingComputers:count("requiredWorkingComputers"),
+      requiredFacilities:none ? [] : tokens("requiredFacilities"), studentGroupIds:tokens("studentGroupIds"),
+      replaceRequirements:true});
     setError(""); setBusy(true);
     try {
       const url = s ? api + "/" + encodeURIComponent(s.id) + "?version=" + (s.editVersion ?? 0) : api;
@@ -153,6 +180,18 @@ function Editor({action, people, rows, close, saved}: {
           <label>Room (optional)<input name="roomCode" list="tm-rooms" defaultValue={s?.roomCode ?? ""}/></label>
           <datalist id="tm-rooms">{Array.from(new Set(rows.map(r=>r.roomCode))).filter(Boolean).map(r=><option key={r}>{r}</option>)}</datalist>
           <label>Group (optional)<input name="group" defaultValue={s?.group ?? ""}/></label>
+          <fieldset className="tm-full tm-requirements">
+            <legend>Allocation requirements</legend>
+            <p>Leave unknown values blank. Enter 0 only if no working computers are needed.</p>
+            <div className="tm-grid">
+              <label>Registered students<input name="registeredStudents" type="number" min="1" max="100000" step="1" placeholder="Unknown" defaultValue={s?.registeredStudents ?? ""}/></label>
+              <label>Working computers required<input name="requiredWorkingComputers" type="number" min="0" max="100000" step="1" placeholder="Unknown" defaultValue={s?.requiredWorkingComputers ?? ""}/></label>
+              <label className="tm-full">Student group IDs<input name="studentGroupIds" placeholder="BECS-Y2-G1, BECS-Y2-G2" defaultValue={s?.studentGroupIds?.join(", ")}/></label>
+              <label className="tm-full">Required facility codes<input name="requiredFacilities" placeholder="projector, whiteboard" disabled={none} defaultValue={s?.requiredFacilities?.join(", ")}/></label>
+            </div>
+            <label className="tm-none"><input type="checkbox" checked={none} onChange={e=>setNone(e.target.checked)}/> No equipment required</label>
+            <p>Separate IDs and codes with commas. Multiple groups or lecturers need review before allocation.</p>
+          </fieldset>
           <div className="tm-full"><label>Lecturers ({ids.length})<input type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Find lecturer"/></label>
             <div className="tm-people">{ids.filter(id=>!people.some(p=>p.id===id)).map(id=><label key={id}>
               <input type="checkbox" checked onChange={()=>setIds(ids.filter(i=>i!==id))}/>{id} (missing from directory)</label>)}

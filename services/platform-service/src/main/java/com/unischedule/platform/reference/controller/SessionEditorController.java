@@ -27,7 +27,9 @@ public class SessionEditorController {
 
     public record Fields(String academicYear, String semester, Integer yearOfStudy, String dayOfWeek,
             String startTime, String endTime, String roomCode, List<String> moduleCodes,
-            String moduleTitle, String sessionType, String group, List<String> reportedLecturerIds) {}
+            String moduleTitle, String sessionType, String group, List<String> reportedLecturerIds,
+            Number registeredStudents, List<?> requiredFacilities, Number requiredWorkingComputers,
+            List<?> studentGroupIds, Boolean replaceRequirements) {}
 
     private static class Problem extends RuntimeException {
         final int status;
@@ -77,6 +79,26 @@ public class SessionEditorController {
         return values.stream().map(v -> required(v, label)).distinct().toList();
     }
 
+    // Validate the JSON number before conversion so fractional values cannot be truncated.
+    private static Integer count(Number n, int min, String label) {
+        if (n == null) return null;
+        if (!(n instanceof Integer || n instanceof Long) || n.longValue() < min || n.longValue() > 100000)
+            throw new Problem(400, label + " must be an integer from " + min + " to 100000.");
+        return n.intValue();
+    }
+
+    private static List<String> identifiers(List<?> input, String label) {
+        if (input == null) return null;
+        if (input.size() > 100) throw new Problem(400, "Too many " + label + ".");
+        var result = new LinkedHashSet<String>();
+        for (Object raw : input) {
+            if (!(raw instanceof String code) || !code.strip().matches("[A-Za-z0-9][A-Za-z0-9_-]{0,99}"))
+                throw new Problem(400, "Check " + label + ". Use letters, digits, underscores and hyphens.");
+            if (!result.add(code.strip())) throw new Problem(400, "Duplicate value in " + label + ".");
+        }
+        return List.copyOf(result);
+    }
+
     private ReferenceSession validate(Fields f, String id, ReferenceSession old, long version) {
         String day = required(f.dayOfWeek(), "weekday").toUpperCase(Locale.ROOT);
         try { java.time.DayOfWeek.valueOf(day); }
@@ -90,12 +112,22 @@ public class SessionEditorController {
         if (codes.isEmpty()) throw new Problem(400, "Enter at least one module code.");
         var ids = list(f.reportedLecturerIds(), "lecturers");
         var names = new ArrayList<String>();
-        for (String lecturerId : ids) {
+        boolean same = old != null && Objects.equals(old.reportedLecturerIds(), ids);
+        if (!same) for (String lecturerId : ids) {
             var lecturer = lecturers.findById(lecturerId)
                     .orElseThrow(() -> new Problem(400, "A selected lecturer is missing. Refresh the directory."));
             names.add(lecturer.displayName() == null ? lecturer.name() : lecturer.displayName());
         }
-        boolean same = old != null && Objects.equals(old.reportedLecturerIds(), ids);
+        // Older clients omit requirements. The new form can explicitly clear a value to unknown.
+        boolean keep = old != null && !Boolean.TRUE.equals(f.replaceRequirements());
+        Integer students = keep && f.registeredStudents() == null ? old.registeredStudents()
+                : count(f.registeredStudents(), 1, "Registered students");
+        Integer computers = keep && f.requiredWorkingComputers() == null ? old.requiredWorkingComputers()
+                : count(f.requiredWorkingComputers(), 0, "Working computers");
+        var facilities = keep && f.requiredFacilities() == null ? old.requiredFacilities()
+                : identifiers(f.requiredFacilities(), "facility codes");
+        var groups = keep && f.studentGroupIds() == null ? old.studentGroupIds()
+                : identifiers(f.studentGroupIds(), "student group IDs");
         String room = optional(f.roomCode());
         return new ReferenceSession(id, old == null ? id : old.originalSessionId(),
                 required(f.academicYear(), "academic year"), required(f.semester(), "semester"),
@@ -103,9 +135,11 @@ public class SessionEditorController {
                 required(f.moduleTitle(), "module title"), required(f.sessionType(), "session type"),
                 optional(f.group()), ids, same ? old.reportedLecturerNames() : names,
                 same ? old.lecturerAssignmentStatus() : ids.isEmpty() ? "UNASSIGNED" : "REPORTED_NOT_FACULTY_VERIFIED",
-                room != null, false, old == null ? "Timetable editor" : old.sourceFile(),
+                room != null, old != null && Objects.equals(old.studentGroupIds(), groups)
+                        && Objects.equals(old.group(), optional(f.group())) && Boolean.TRUE.equals(old.studentGroupsVerified()),
+                old == null ? "Timetable editor" : old.sourceFile(),
                 old == null ? "manual" : old.sourceRevision(), old == null ? "" : old.sourceNotes(),
-                true, false, version);
+                true, false, version, students, facilities, computers, groups);
     }
 
     private ReferenceSession existing(String id, long version) {
@@ -149,7 +183,9 @@ public class SessionEditorController {
                 .set("sessionType", s.sessionType()).set("group", s.group())
                 .set("reportedLecturerIds", s.reportedLecturerIds()).set("reportedLecturerNames", s.reportedLecturerNames())
                 .set("lecturerAssignmentStatus", s.lecturerAssignmentStatus())
-                .set("roomOccupancyKnown", s.roomOccupancyKnown()).set("studentGroupsVerified", false)
+                .set("roomOccupancyKnown", s.roomOccupancyKnown()).set("studentGroupsVerified", s.studentGroupsVerified())
+                .set("registeredStudents", s.registeredStudents()).set("requiredFacilities", s.requiredFacilities())
+                .set("requiredWorkingComputers", s.requiredWorkingComputers()).set("studentGroupIds", s.studentGroupIds())
                 .set("simulationOnly", true).set("facultyAuthorizedForLiveUse", false).set("editVersion", s.editVersion());
         if (mongo.updateFirst(match(old), changes, ReferenceSession.class).getMatchedCount() != 1) throw stale();
         return s;

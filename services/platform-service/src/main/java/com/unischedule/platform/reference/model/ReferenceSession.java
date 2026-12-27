@@ -31,5 +31,9 @@ public record ReferenceSession(
         String sourceNotes,
         Boolean simulationOnly,
         Boolean facultyAuthorizedForLiveUse,
-        Long editVersion
+        Long editVersion,
+        Integer registeredStudents,
+        List<String> requiredFacilities,
+        Integer requiredWorkingComputers,
+        List<String> studentGroupIds
 ) {}
