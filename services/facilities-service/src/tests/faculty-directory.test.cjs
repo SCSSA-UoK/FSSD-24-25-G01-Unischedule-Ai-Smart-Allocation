@@ -17,15 +17,18 @@ test('seeding twice inserts once, preserves admin edits, user rooms, demos and r
     ['SCI-101', { code: 'SCI-101', id: 'fac-001', bookingIds: ['booking-1'] }],
     ['USER 1', { code: 'USER 1', capacity: 20 }],
   ]);
+  const matches = (document, query) => query.$or
+    ? query.$or.some(condition => matches(document, condition))
+    : Object.entries(query).every(([key, value]) => value?.$in ? value.$in.includes(document[key]) : document[key] === value);
   const collection = {
     async updateOne(query, update, options) {
       assert.equal(options.upsert, true);
       assert.deepEqual(Object.keys(update), ['$setOnInsert']);
-      if (documents.has(query.code)) return { upsertedCount: 0 };
-      documents.set(query.code, structuredClone(update.$setOnInsert));
+      if ([...documents.values()].some(document => matches(document, query))) return { upsertedCount: 0 };
+      documents.set(update.$setOnInsert.code, structuredClone(update.$setOnInsert));
       return { upsertedCount: 1 };
     },
-    async countDocuments(query) { return query.code.$in.filter((code) => documents.has(code)).length; },
+    async countDocuments(query) { return [...documents.values()].filter(document => matches(document, query)).length; },
   };
   const db = { collection(name) { assert.equal(name, 'facilities'); return collection; } };
   assert.deepEqual(await seedFacultyDirectory(db), { inserted: 15, count: 15, preservedDemoRecords: 1 });
@@ -36,11 +39,16 @@ test('seeding twice inserts once, preserves admin edits, user rooms, demos and r
   documents.get('B1 223').capacity = 40;
   documents.get('B1 223').status = 'Maintenance';
   documents.get('B1 223').notes = 'Admin correction';
+  documents.get('B1 223').code = 'B1 223 UPDATED';
+  documents.get('B1 223').normalizedRoomCode = 'b1223updated';
   assert.deepEqual(await seedFacultyDirectory(db), { inserted: 0, count: 15, preservedDemoRecords: 1 });
   assert.equal(documents.size, 17);
   assert.equal(documents.get('B1 223').capacity, 40);
   assert.equal(documents.get('B1 223').status, 'Maintenance');
   assert.equal(documents.get('B1 223').notes, 'Admin correction');
+  assert.equal(documents.get('B1 223').code, 'B1 223 UPDATED');
+  assert.equal(documents.get('B1 223')._id, 'faculty-science:B1 223');
+  assert.equal(documents.get('B1 223').id, 'B1 223');
   assert.deepEqual(documents.get('SCI-101').bookingIds, ['booking-1']);
   assert.equal(documents.get('USER 1').capacity, 20);
 });

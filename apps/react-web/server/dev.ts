@@ -23,7 +23,9 @@ async function start() {
   try {
     // Wait for the gateway before advertising the website. Never reuse an old listener.
     gateway = await new Promise<Server>((resolve, reject) => {
-      const server = createApp().listen(gatewayPort, "127.0.0.1");
+      const facilitiesEditEnabled = process.env.FACILITIES_EDIT_ENABLED === "1" && process.env.NODE_ENV === "development"
+        && host === "127.0.0.1";
+      const server = createApp({ facilitiesEditEnabled }).listen(gatewayPort, "127.0.0.1");
       server.once("listening", () => resolve(server));
       server.once("error", reject);
     });

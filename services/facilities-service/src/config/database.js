@@ -1,14 +1,30 @@
 const mongoose = require('mongoose');
 
-async function connectDatabase({ uri, dbName }) {
+async function connectDatabase({ uri, dbName, editEnabled }) {
+  if (editEnabled && (!/^mongodb:\/\/127\.0\.0\.1:\d{1,5}\/?$/.test(uri) || !/^facilities_test_[A-Za-z0-9_-]+$/.test(dbName))) {
+    throw new Error('Unsafe Facilities write connection.');
+  }
   await mongoose.connect(uri, {
     dbName,
     serverSelectionTimeoutMS: 10000,
     connectTimeoutMS: 10000,
     autoCreate: false,
     autoIndex: false,
+    ...(editEnabled ? { directConnection: true } : {}),
   });
   await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 10000 });
+  if (editEnabled) {
+    const db = mongoose.connection.db;
+    const topology = await db.command({ hello: 1 }, { timeoutMS: 10000 });
+    if (db.databaseName !== dbName || topology.setName || topology.msg === 'isdbgrid' || topology.isWritablePrimary !== true) {
+      throw new Error('Facilities writes require the configured standalone test database.');
+    }
+    // Only new and code-edited records receive the key. Legacy documents are checked on each mutation.
+    await db.collection('facilities').createIndex({ normalizedRoomCode: 1 }, {
+      name: 'facilities_normalized_code_unique', unique: true,
+      partialFilterExpression: { normalizedRoomCode: { $type: 'string' } },
+    });
+  }
   console.log(`MongoDB connection and ping succeeded for database "${dbName}".`);
 }
 

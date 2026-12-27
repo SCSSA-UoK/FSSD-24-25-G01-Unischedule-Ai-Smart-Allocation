@@ -30,7 +30,18 @@ function loadConfig({ env = process.env, envFile = ROOT_ENV_PATH } = {}) {
     throw new Error('FACILITIES_PORT must be an integer from 1 to 65535.');
   }
 
-  return { uri, dbName, port };
+  const editEnabled = env.FACILITIES_EDIT_ENABLED === '1';
+  if (editEnabled && (env.NODE_ENV !== 'development'
+      || !/^facilities_test_[A-Za-z0-9_-]+$/.test(dbName)
+      || !/^mongodb:\/\/127\.0\.0\.1:\d{1,5}\/?$/.test(env.FACILITIES_MONGODB_URI ?? ''))) {
+    throw new Error('Facilities editing requires development mode, an explicit loopback MongoDB URI and a facilities_test_* database.');
+  }
+  if (editEnabled && port === 4002) throw new Error('Port 4002 is reserved for the normal read-only Facilities service.');
+  const referenceFixtureUrl = editEnabled ? env.FACILITIES_REFERENCE_FIXTURE_URL : undefined;
+  if (referenceFixtureUrl && !/^http:\/\/127\.0\.0\.1:\d{1,5}\/?$/.test(referenceFixtureUrl)) {
+    throw new Error('Facilities reference fixture must be an explicit loopback HTTP origin.');
+  }
+  return { uri, dbName, port, editEnabled, referenceFixtureUrl };
 }
 
 module.exports = { loadConfig, ROOT_ENV_PATH };
