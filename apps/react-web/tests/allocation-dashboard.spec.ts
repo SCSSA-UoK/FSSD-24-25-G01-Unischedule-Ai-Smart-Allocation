@@ -41,14 +41,14 @@ function metrics(url: string, runs = 3, candidates = 5) {
 
 test.beforeEach(async ({ page }) => { await mockPlatform(page); });
 
-test("the homepage exposes actual scenario inputs, an explicit UTC history window and Allocation navigation", async ({ page }) => {
+test("the timetable workspace exposes actual scenario inputs, an explicit UTC history window and Allocation navigation", async ({ page }) => {
   let analyticsUrl = "";
   await page.route("**/allocation/api/analytics?*", (route) => {
     analyticsUrl = route.request().url();
     return route.fulfill({ json: metrics(analyticsUrl) });
   });
   const actualCatalog = page.waitForResponse((response) => new URL(response.url()).pathname === catalogPath);
-  await page.goto("/");
+  await page.goto("/timetable");
   const catalog = await (await actualCatalog).json();
   expect(catalog.mode).toBe("fixture");
   await expect(overview(page).getByTestId("dashboard-scenario-count")).toHaveText(String(catalog.scenarios.length));
@@ -61,7 +61,12 @@ test("the homepage exposes actual scenario inputs, an explicit UTC history windo
   expect(Date.parse(query.get("to")!) - Date.parse(query.get("from")!)).toBe(7 * 86400000);
   await expect(overview(page).getByText(/do not represent applied room bookings or lecturer availability/)).toBeVisible();
   await expect(page.locator(".lecturer-list").getByRole("button", { name: /Dashboard test lecturer/ })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Timetable views" }).getByRole("link", { name: "Allocation", exact: true })).toHaveAttribute("href", "/allocation");
+  const menu = page.getByRole("button", { name: "Open navigation", exact: true });
+  if (await menu.isVisible()) await menu.click();
+  const allocationLink = page.getByRole("complementary", { name: "Main navigation" }).getByRole("link", { name: "Room Allocation", exact: true });
+  await expect(allocationLink).toBeVisible();
+  await expect(allocationLink).toHaveAttribute("href", "/allocation");
+  if (await menu.isVisible()) await page.getByRole("button", { name: "Close navigation", exact: true }).last().click();
   await expect(overview(page).getByRole("link", { name: "Saved results", exact: true })).toHaveAttribute("href", "/allocation/results");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 
@@ -82,7 +87,7 @@ test("unavailable storage leaves the scenario panel usable and retries to an hon
   await page.route("**/allocation/api/analytics?*", (route) => unavailable
     ? route.fulfill({ status: 503, json: { code: "RUN_STORAGE_UNAVAILABLE", message: "Storage is disabled for this check.", traceId: "dashboard-storage-trace" } })
     : route.fulfill({ json: metrics(route.request().url(), 0, 0) }));
-  await page.goto("/");
+  await page.goto("/timetable");
   await expect(scenarios(page).getByTestId("dashboard-scenario-count")).toBeVisible();
   await expect(history(page).getByText("Run storage unavailable", { exact: true })).toBeVisible();
   await expect(history(page).getByText("dashboard-storage-trace", { exact: true })).toBeVisible();
@@ -108,7 +113,7 @@ test("scenario failures retry independently without hiding recorded measurements
     historyReads++;
     return route.fulfill({ json: metrics(route.request().url()) });
   });
-  await page.goto("/");
+  await page.goto("/timetable");
   await expect(scenarios(page).getByText("Scenario source test outage.", { exact: true })).toBeVisible();
   await expect(scenarios(page).getByTestId("dashboard-scenario-count")).toHaveCount(0);
   await expect(history(page).getByTestId("dashboard-run-count")).toHaveText("3");
@@ -127,7 +132,7 @@ test("missing measurements are rejected and limited returned history remains lab
     const body = metrics(route.request().url(), 1000, 20);
     return route.fulfill({ json: malformed ? { ...body, totals: { runs: 1000 } } : { ...body, truncated: true } });
   });
-  await page.goto("/");
+  await page.goto("/timetable");
   await expect(history(page).getByText("The run summary service returned an unexpected response.", { exact: true })).toBeVisible();
   await expect(history(page).getByTestId("dashboard-run-count")).toHaveCount(0);
   await expect(history(page).getByTestId("dashboard-candidate-count")).toHaveCount(0);
@@ -148,7 +153,7 @@ test("a loading scenario source does not replace available history or directory 
   });
   await page.route("**/allocation/api/analytics?*", (route) => route.fulfill({ json: metrics(route.request().url()) }));
   try {
-    await page.goto("/");
+    await page.goto("/timetable");
     await expect(scenarios(page).getByText("Loading allocation scenarios…", { exact: true })).toBeVisible();
     await expect(scenarios(page).getByTestId("dashboard-scenario-count")).toHaveCount(0);
     await expect(history(page).getByTestId("dashboard-run-count")).toHaveText("3");

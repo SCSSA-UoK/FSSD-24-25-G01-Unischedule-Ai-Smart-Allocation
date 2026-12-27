@@ -7,7 +7,7 @@ test("real lecturer filters, room lookup and degree timetable filters", async ({
   expect(response.ok()).toBe(true);
   const sessions = await response.json();
   expect(sessions.length).toBeGreaterThan(0);
-  await page.goto("/");
+  await page.goto("/timetable");
   await expect(page.locator(".lecturer-item").first()).toBeVisible();
   await page.getByRole("combobox", { name: "Year of study", exact: true }).selectOption("1");
   await page.getByRole("combobox", { name: "Year of study", exact: true }).selectOption("ALL");
