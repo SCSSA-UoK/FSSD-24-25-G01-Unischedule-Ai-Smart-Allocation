@@ -152,11 +152,18 @@ async function main() {
       ownedMongo = launch('Local MongoDB', executable, ['--bind_ip', '127.0.0.1', '--port', String(ports.mongo), '--dbpath', dataDir, '--logpath', path.join(dataDir, 'mongo.log')], dataDir);
       console.log(`Local MongoDB data directory: ${dataDir}`);
     }
-    mongoClient = new MongoClient(mongoUri, { directConnection: true, serverSelectionTimeoutMS: 1000 });
     await waitFor('Local MongoDB', async () => {
-      const hello = await mongoClient.db(options.db).command({ hello: 1 });
-      if (hello.setName || hello.msg === 'isdbgrid' || hello.isWritablePrimary !== true) throw new Error('The local MongoDB must be a writable standalone instance.');
-      return true;
+      const client = new MongoClient(mongoUri, { directConnection: true, serverSelectionTimeoutMS: 1000 });
+      try {
+        await client.connect();
+        const hello = await client.db(options.db).command({ hello: 1 });
+        if (hello.setName || hello.msg === 'isdbgrid' || hello.isWritablePrimary !== true) throw new Error('The local MongoDB must be a writable standalone instance.');
+        mongoClient = client;
+        return true;
+      } catch (error) {
+        await client.close().catch(() => {});
+        throw error;
+      }
     });
     launch('Reference fixture', process.execPath, ['scripts/reference-fixture.cjs', String(ports.fixture)], backendDir);
     await waitFor('Reference fixture', async () => {
