@@ -84,7 +84,24 @@ async function checkAllocation({ port = 3000, allocationPort = 4001, timeoutMs =
   } else {
     add('Saved history (optional)', 'OPTIONAL', `${failure(analytics)} Check run storage if saved results are needed.`);
   }
-  return { ok: results.every(item => item.state !== 'FAIL'), url: `${web}/allocation`, results };
+  if (directReady && direct.body.mode === 'live' && direct.body.scenarios.length) {
+    const scenarioId = direct.body.scenarios[0].scenarioId;
+    const [snapshot, throughWeb] = await Promise.all([
+      readJson(`${api}/allocation/scenarios/${scenarioId}`, timeoutMs),
+      readJson(`${web}/allocation/api/scenarios/${scenarioId}`, timeoutMs),
+    ]);
+    const ready = snapshot.status === 200 && throughWeb.status === 200 && snapshot.body?.mode === 'live' && throughWeb.body?.mode === 'live'
+      && snapshot.body.scenarioId === scenarioId && throughWeb.body.scenarioId === scenarioId
+      && snapshot.body.scenarioRevision === throughWeb.body.scenarioRevision
+      && snapshot.body.facilitiesVersion === throughWeb.body.facilitiesVersion
+      && typeof snapshot.body.facilitiesVersion === 'string' && Array.isArray(snapshot.body.sessions);
+    add('Dated scenario and room inputs', ready ? 'PASS' : 'FAIL', ready
+      ? 'Dated requirements and versioned room/restriction inputs passed the Allocation adapters. Validate a complete proposal separately.'
+      : `${failure(snapshot.status !== 200 ? snapshot : throughWeb)} The live catalogue alone is insufficient; complete Platform scenario and Facilities allocation APIs are required.`);
+  } else if (directReady && direct.body.mode === 'live') {
+    add('Dated scenario and room inputs', 'OPTIONAL', 'No live scenarios are published, so dated requirements and physical inputs could not be checked.');
+  }
+  return { ok: results.every(item => item.state !== 'FAIL'), mode: directReady ? direct.body.mode : null, url: `${web}/allocation`, results };
 }
 
 async function main() {
@@ -97,7 +114,8 @@ async function main() {
   }
   const report = await checkAllocation({ port: options.port, allocationPort: options.allocationPort });
   for (const item of report.results) console.log(`${item.state}: ${item.name}\n  ${item.detail}`);
-  console.log(report.ok ? `Demonstration connection is ready: ${report.url}` : 'Connection checks failed. Stop old UniSchedule terminals, update the code and run npm run dev:allocation -- --demo.');
+  console.log(report.ok ? `${report.mode === 'live' ? 'Live input connection checked' : 'Demonstration connection is ready'}: ${report.url}`
+    : 'Connection checks failed. Check service configuration and the required API contracts, then restart the matching services. Demo data requires an explicit --demo choice.');
   process.exitCode = report.ok ? 0 : 1;
 }
 

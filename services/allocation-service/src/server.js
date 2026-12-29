@@ -18,7 +18,7 @@ async function startServer({ env = process.env, envFile } = {}) {
   const dependencyOptions = isLiveInputClients(clients)
     ? { dependencyTimeoutMs: Number(env.ALLOCATION_DEPENDENCY_TIMEOUT_MS ?? '5000') } : undefined;
   const server = createApp({
-    clients, validationClient, runStore, referenceClient,
+    clients, validationClient, runStore, referenceClient, fixtureDemoExplicit: env.ALLOCATION_DATA_SOURCE === 'fixture',
     searchOptions: dependencyOptions, validationOptions: dependencyOptions,
   }).listen(config.port);
   server.once('listening', () => {

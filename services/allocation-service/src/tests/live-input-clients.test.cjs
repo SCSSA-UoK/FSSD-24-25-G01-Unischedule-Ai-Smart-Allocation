@@ -177,15 +177,71 @@ test('facility schemas reject fixture sources, duplicate IDs and missing room me
   }
 });
 
-test('HTTP failures map authentication and missing scenarios without exposing response text', async () => {
-  for (const status of [401, 403, 404, 501, 409, 500]) {
+test('HTTP failures distinguish missing allocation APIs, incomplete inputs and unknown scenarios without exposing response text', async () => {
+  for (const status of [401, 403, 404, 422, 501, 409, 500]) {
     const client = platform(async () => new Response(PRIVATE_TEXT, { status }));
-    await assertError(client.getScenarioCatalog(), 503,
-      status === 401 || status === 403 ? 'DEPENDENCY_AUTH_FAILED' : 'DEPENDENCY_UNAVAILABLE');
-    await assertError(client.getScenarioSnapshot('scenario-1'), status === 404 ? 404 : 503,
+    await assertError(client.getScenarioCatalog(), status === 422 ? 422 : 503,
+      status === 401 || status === 403 ? 'DEPENDENCY_AUTH_FAILED'
+        : status === 404 ? 'DEPENDENCY_API_MISSING'
+          : status === 422 ? 'DEPENDENCY_DATA_INCOMPLETE' : 'DEPENDENCY_UNAVAILABLE');
+    await assertError(client.getScenarioSnapshot('scenario-1'), status === 404 ? 404 : status === 422 ? 422 : 503,
       status === 404 ? 'SCENARIO_NOT_FOUND'
-        : status === 401 || status === 403 ? 'DEPENDENCY_AUTH_FAILED' : 'DEPENDENCY_UNAVAILABLE');
+        : status === 401 || status === 403 ? 'DEPENDENCY_AUTH_FAILED'
+          : status === 422 ? 'DEPENDENCY_DATA_INCOMPLETE' : 'DEPENDENCY_UNAVAILABLE');
   }
+});
+
+test('either missing Facilities allocation resource identifies the provider without inventing an empty snapshot', async () => {
+  const source = snapshots();
+  for (const missingPath of ['/facilities/rooms', '/facilities/restrictions']) {
+    const client = facilities(async (url) => url.pathname === missingPath
+      ? new Response(PRIVATE_TEXT, { status: 404 })
+      : response(url.pathname.endsWith('/rooms') ? source.rooms : source.restrictions));
+    await assert.rejects(client.getRoomSnapshot(), (error) => {
+      assert.equal(error.status, 503);
+      assert.equal(error.code, 'DEPENDENCY_API_MISSING');
+      assert.deepEqual(error.details, { provider: 'facilities' });
+      assert.ok(!JSON.stringify(error).includes(PRIVATE_TEXT));
+      return true;
+    });
+  }
+});
+
+test('upstream incomplete-data errors identify the service without exposing its response body', async () => {
+  for (const [provider, read] of [
+    ['platform', () => platform(async () => new Response(PRIVATE_TEXT, { status: 422 })).getScenarioCatalog()],
+    ['facilities', () => facilities(async () => new Response(PRIVATE_TEXT, { status: 422 })).getRoomSnapshot()],
+  ]) {
+    await assert.rejects(read(), (error) => {
+      assert.equal(error.status, 422);
+      assert.equal(error.code, 'DEPENDENCY_DATA_INCOMPLETE');
+      assert.deepEqual(error.details, { provider });
+      assert.ok(!JSON.stringify(error).includes(PRIVATE_TEXT));
+      return true;
+    });
+  }
+});
+
+test('schema diagnostics expose only known field paths, without source values, unknown keys, URLs or credentials', async () => {
+  const source = snapshots();
+  const broken = structuredClone(source.platform);
+  delete broken.sessions[0].requiredWorkingComputers;
+  broken.sessions[0].registeredStudents = PRIVATE_TEXT;
+  broken[PRIVATE_TEXT] = 'https://private.example.test/secret';
+  await assert.rejects(platform(async () => response(broken)).getScenarioSnapshot(source.platform.scenarioId), (error) => {
+    assert.equal(error.code, 'DEPENDENCY_INVALID_RESPONSE');
+    assert.equal(error.details.provider, 'platform');
+    assert.deepEqual(error.details.fields.sort(), ['sessions.registeredStudents', 'sessions.requiredWorkingComputers']);
+    for (const value of [PRIVATE_TEXT, PLATFORM_TOKEN, 'private.example.test']) assert.ok(!JSON.stringify(error).includes(value));
+    return true;
+  });
+  const rooms = structuredClone(source.rooms);
+  delete rooms.rooms[0].usableComputers;
+  await assert.rejects(facilities(async (url) => response(url.pathname.endsWith('/rooms') ? rooms : source.restrictions)).getRoomSnapshot(), (error) => {
+    assert.equal(error.code, 'DEPENDENCY_INVALID_RESPONSE');
+    assert.deepEqual(error.details, { provider: 'facilities', fields: ['rooms.usableComputers'] });
+    return true;
+  });
 });
 
 test('malformed JSON, invalid UTF-8, wrong content types and absent bodies are protocol errors', async () => {

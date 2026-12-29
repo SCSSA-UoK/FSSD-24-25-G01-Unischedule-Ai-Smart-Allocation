@@ -8,6 +8,10 @@ const text = z.string().max(500).nullable().optional().transform((value) => valu
 const flag = z.boolean().nullable().optional().transform((value) => value ?? null);
 const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().optional().transform((value) => value ?? null);
 const words = z.array(z.string().min(1).max(100)).max(100).nullable().optional().transform((value) => value ?? []);
+const optionalIds = z.array(id).max(100).refine((values) => new Set(values).size === values.length)
+  .nullable().optional().transform((value) => value ?? null);
+const requirementCount = (minimum) => z.number().int().min(minimum).max(100000)
+  .nullable().optional().transform((value) => value ?? null);
 const SessionSchema = z.object({
   id, originalSessionId: text, academicYear: text, semester: text,
   yearOfStudy: z.number().int().min(1).max(20).nullable().optional().transform((value) => value ?? null),
@@ -16,6 +20,8 @@ const SessionSchema = z.object({
   reportedLecturerIds: z.array(id).max(100).nullable().optional().transform((value) => value ?? []),
   lecturerAssignmentStatus: text, roomOccupancyKnown: flag, studentGroupsVerified: flag,
   sourceFile: text, sourceRevision: text, simulationOnly: flag, facultyAuthorizedForLiveUse: flag,
+  editVersion: count, registeredStudents: requirementCount(1), requiredFacilities: optionalIds,
+  requiredWorkingComputers: requirementCount(0), studentGroupIds: optionalIds,
 });
 const StatusSchema = z.object({
   lecturers: count, referenceSessions: count, courseAssociations: count, officialTimetable: flag,
@@ -27,13 +33,19 @@ const SessionsSchema = z.array(SessionSchema).max(MAX_SESSIONS).refine(
 function missingFacts(session) {
   const missing = [
     { code: 'DATED_OCCURRENCE_REQUIRED', message: 'A verified dated occurrence is needed; weekday and clock times do not identify a calendar date.' },
-    { code: 'ENROLLMENT_REQUIRED', message: 'Registered student count is not supplied by the reference endpoint.' },
-    { code: 'SESSION_REQUIREMENTS_REQUIRED', message: 'Required facilities and working-computer counts must be supplied and verified.' },
     { code: 'VERIFIED_ROOM_FACTS_REQUIRED', message: 'Verified room capacities, facilities and working computers are required; a room code is only an identifier.' },
     { code: 'VERSIONED_SCENARIO_REQUIRED', message: 'A versioned dated scenario and current room restrictions are required; sourceRevision is source provenance.' },
     { code: 'LECTURER_CONSTRAINTS_REQUIRED', message: 'Reported lecturer IDs do not establish verified availability for the dated interval.' },
-    { code: 'STUDENT_GROUP_CONSTRAINTS_REQUIRED', message: 'Verified student-group identities and dated availability constraints are required.' },
+    { code: 'STUDENT_GROUP_CONSTRAINTS_REQUIRED', message: session.studentGroupIds?.length && session.studentGroupsVerified === true
+      ? 'Recorded student-group IDs still require dated availability constraints.'
+      : 'Verified student-group identities and dated availability constraints are required.' },
   ];
+  if (session.registeredStudents === null) {
+    missing.push({ code: 'ENROLLMENT_REQUIRED', message: 'Registered student count is not recorded.' });
+  }
+  if (session.requiredFacilities === null || session.requiredWorkingComputers === null) {
+    missing.push({ code: 'SESSION_REQUIREMENTS_REQUIRED', message: 'Required facilities and working-computer requirements are not completely recorded.' });
+  }
   if (session.roomCode === null || session.roomCode === '' || session.roomOccupancyKnown !== true) {
     missing.push({ code: 'ROOM_OCCUPANCY_UNVERIFIED', message: 'The record does not establish a known room assignment and complete room availability.' });
   }
@@ -59,10 +71,13 @@ function projectReferenceData(raw, { now = () => new Date() } = {}) {
   const countMatchesReported = status.referenceSessions !== null && status.referenceSessions === sessions.length;
   const warnings = [
     'This read-only reference connection does not generate candidates, establish allocation readiness or change timetable records.',
-    'Weekly times require a dated occurrence; enrollment and required equipment/computers are not supplied by this endpoint.',
+    'Weekly times require a dated occurrence. Requirement fields are shown as reported and do not establish verified allocation readiness.',
     'Known imported room assignments and reported lecturer IDs do not establish complete room, lecturer or student-group availability.',
-    'Source revisions describe imported provenance, not an authoritative scenario revision; records from different source revisions remain visible together.',
+    'Source revisions describe imported provenance and editVersion identifies one reference-row edit, not an authoritative scenario revision; records from different source revisions remain visible together.',
   ];
+  if (sessions.some((session) => session.registeredStudents === null || session.requiredFacilities === null || session.requiredWorkingComputers === null)) {
+    warnings.push('Some reference records still lack enrollment or complete equipment/computer requirements.');
+  }
   if (status.officialTimetable !== true) warnings.push('Platform does not mark this collection as an official timetable.');
   if (status.referenceSessions === null) warnings.push('Platform did not report the source collection total; returned-record completeness is unknown.');
   else if (!countMatchesReported) warnings.push('Returned session count differs from the reported source total; the read may be capped or the source may have changed.');

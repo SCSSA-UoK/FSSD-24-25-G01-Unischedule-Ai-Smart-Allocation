@@ -24,31 +24,37 @@ async function interceptContract(page: Page, mode: DataMode = "live") {
   const control: {
     mode: DataMode; detailsMode: DataMode; searchMode: DataMode;
     reportedStatus: Evidence["reportedStatus"]; change?: (value: Validation) => void;
+    fixtureDemoExplicit?: boolean; validationHeaders?: Record<string, string>;
+    validationFailure?: { status: number; code: string };
   } = { mode, detailsMode: mode, searchMode: mode, reportedStatus: "valid" };
   let scored: Score | null = null;
   await page.route("**/allocation/api/scenarios", async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     const direct = body.scenarios.find((scenario: { scenarioId: string }) => scenario.scenarioId === "scenario-direct-001");
-    await route.fulfill({ response, json: {
+    await route.fulfill({ response, headers: { ...response.headers(), "x-allocation-data-source": control.mode, "x-allocation-demo-explicit": String(control.fixtureDemoExplicit ?? control.mode === "fixture") }, json: {
       mode: control.mode, scenarios: [{ scenarioId: direct.scenarioId, name: "Intercepted contract scenario" }],
     } });
   });
   await page.route("**/allocation/api/scenarios/scenario-direct-001", async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), mode: control.detailsMode } });
+    await route.fulfill({ response, headers: { ...response.headers(), "x-allocation-data-source": control.detailsMode, "x-allocation-demo-explicit": String(control.detailsMode === "fixture") }, json: { ...await response.json(), mode: control.detailsMode } });
   });
   await page.route("**/allocation/api/candidates", async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), mode: control.searchMode } });
+    await route.fulfill({ response, headers: { ...response.headers(), "x-allocation-data-source": control.searchMode, "x-allocation-demo-explicit": String(control.searchMode === "fixture") }, json: { ...await response.json(), mode: control.searchMode } });
   });
   await page.route("**/allocation/api/score", async (route) => {
     const response = await route.fetch();
     scored = { ...await response.json(), mode: control.mode } as Score;
-    await route.fulfill({ response, json: scored });
+    await route.fulfill({ response, headers: { ...response.headers(), "x-allocation-data-source": control.mode, "x-allocation-demo-explicit": String(control.mode === "fixture") }, json: scored });
   });
   await page.route("**/allocation/api/validate", async (route) => {
     if (!scored) throw new Error("The comparison must be scored before validation is requested.");
+    if (control.validationFailure) return route.fulfill({ status: control.validationFailure.status,
+      headers: { "x-allocation-data-source": control.mode }, json: {
+        code: control.validationFailure.code, message: "The source revision changed. Reload current inputs.", traceId: "contract-stale-reference",
+      } });
     const candidate = structuredClone(scored.rankedCandidates[0]);
     const source = control.mode === "live" ? "platform" : "fixture";
     candidate.validationStatus = source === "fixture" && control.reportedStatus === "valid" ? "pending" : control.reportedStatus;
@@ -67,7 +73,7 @@ async function interceptContract(page: Page, mode: DataMode = "live") {
       validatedCandidates: source === "platform" && candidate.validationStatus === "valid" ? [structuredClone(candidate)] : [],
     };
     control.change?.(body);
-    await route.fulfill({ status: 200, json: body });
+    await route.fulfill({ status: 200, headers: { "x-allocation-data-source": control.mode, "x-allocation-demo-explicit": String(control.mode === "fixture"), ...control.validationHeaders }, json: body });
   });
   return control;
 }
@@ -95,6 +101,62 @@ async function validate(page: Page) {
   await page.getByRole("button", { name: "Request Platform validation", exact: true }).click();
   expect((await received).status()).toBe(200);
 }
+
+test("implicit fixture defaults require a deliberate demo choice before loading session requirements", async ({ page }) => {
+  const control = await interceptContract(page, "fixture");
+  control.fixtureDemoExplicit = false;
+  let detailReads = 0;
+  page.on("request", request => { if (new URL(request.url()).pathname === "/allocation/api/scenarios/scenario-direct-001") detailReads++; });
+  await page.goto("/allocation");
+  await expect(page.getByRole("button", { name: "Use demo scenarios", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find rooms", exact: true })).toBeDisabled();
+  expect(detailReads).toBe(0);
+  await page.getByRole("button", { name: "Use demo scenarios", exact: true }).click();
+  await expect(page.getByLabel("Affected session", { exact: true })).toHaveValue("S001");
+  await expect(page.getByRole("button", { name: "Find rooms", exact: true })).toBeEnabled();
+  expect(detailReads).toBeGreaterThan(0);
+});
+
+test("a live provider's incomplete-data response preserves the mode and shows safe missing fields", async ({ page }) => {
+  await page.route("**/allocation/api/scenarios", route => route.fulfill({ status: 422,
+    headers: { "x-allocation-data-source": "live" }, json: {
+      code: "DEPENDENCY_DATA_INCOMPLETE", message: "Required source data is incomplete.", traceId: "contract-incomplete-reference",
+      details: { provider: "platform", fields: ["sessions.registeredStudents"] },
+    } }));
+  await page.goto("/allocation");
+  await expect(page.getByText("Live service data", { exact: true })).toBeVisible();
+  await expect(page.getByText("Required dated session or room facts are missing.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Input provider: Platform.", { exact: true })).toBeVisible();
+  await expect(page.getByText("sessions.registeredStudents", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use demo scenarios", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Find rooms", exact: true })).toBeDisabled();
+});
+
+test("only a matching acknowledged persistence response exposes an assessment history link", async ({ page }) => {
+  const control = await interceptContract(page);
+  const runId = "run-10000000-0000-4000-8000-000000000026";
+  control.change = body => { body.runId = runId; };
+  control.validationHeaders = { "x-allocation-persistence": "enabled", "x-allocation-run-id": runId,
+    location: `/allocation/api/results/${runId}` };
+  await openSearch(page); await compare(page); await validate(page);
+  await expect(page.getByRole("link", { name: "View saved assessment", exact: true })).toHaveAttribute("href", `/allocation/results/${runId}`);
+  control.validationHeaders.location = "https://untrusted.example/results";
+  await validate(page);
+  await expect(page.getByRole("link", { name: "View saved assessment", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Assessment history")).toContainText("Assessment storage link unavailable");
+});
+
+test("a revision rejection blocks repeated validation until a new search", async ({ page }) => {
+  const control = await interceptContract(page);
+  control.validationFailure = { status: 409, code: "STALE_SCENARIO" };
+  await openSearch(page); await compare(page);
+  const received = page.waitForResponse(response => new URL(response.url()).pathname === "/allocation/api/validate");
+  await page.getByRole("button", { name: "Request Platform validation", exact: true }).click();
+  expect((await received).status()).toBe(409);
+  await expect(page.getByText("Scenario or room facts changed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Request Platform validation", exact: true })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Run a new search", exact: true })).toBeVisible();
+});
 
 test("intercepted live contracts retain pending search/scoring and display bound fresh Platform evidence", async ({ page }, testInfo) => {
   await interceptContract(page);

@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: Allocation service contract
-  version: 0.11.0
+  version: 0.12.0
   description: >-
     Allocation search, scoring, copied previews, optional MongoDB history and
     measured analytics. Fixture inputs remain the default. Explicit live
     configuration enables authenticated, bounded HTTP snapshot adapters and
     freshness-checked Platform assessment against the documented upstream
-    contract. The current teammate branches do not implement that contract;
+    contract. Deployed upstream readiness must be verified separately;
     loopback contract tests do not establish deployed peer integration.
     Generation and scoring always remain pending. Fixture-reported valid
     evidence never grants authoritative validity. Allocation routes do not
@@ -16,6 +16,9 @@ info:
     bookings or another service database.
     A separate read-only reference catalogue connects existing Platform imports
     without granting search readiness or treating weekly rows as live scenarios.
+    All responses label the configured data source and explicit demo selection
+    in headers. Configuration headers do not prove provider readiness or renew
+    an assessment. Imported requirement fields remain reported reference facts.
 servers:
   - url: http://localhost:4001
 paths:
@@ -29,6 +32,9 @@ paths:
           description: The HTTP process is responding.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
@@ -67,6 +73,9 @@ paths:
             Dependency failure instead produces a 503 or 504 error.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
             X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
             X-Allocation-Run-Id: { $ref: '#/components/headers/AllocationRunId' }
             Location: { $ref: '#/components/headers/ResultLocation' }
@@ -112,6 +121,9 @@ paths:
             or timed-out dependency reads instead return 503 or 504.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
             X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
             X-Allocation-Run-Id: { $ref: '#/components/headers/AllocationRunId' }
             Location: { $ref: '#/components/headers/ResultLocation' }
@@ -164,6 +176,9 @@ paths:
             checks.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
             X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
             X-Allocation-Run-Id: { $ref: '#/components/headers/AllocationRunId' }
             Location: { $ref: '#/components/headers/ResultLocation' }
@@ -221,6 +236,9 @@ paths:
             recommendations; neither response authorizes timetable application.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
             X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
             X-Allocation-Run-Id: { $ref: '#/components/headers/AllocationRunId' }
             Location: { $ref: '#/components/headers/ResultLocation' }
@@ -256,6 +274,9 @@ paths:
           description: Projected reference records with provenance and missing requirements.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
             Cache-Control: { $ref: '#/components/headers/NoStore' }
           content:
             application/json:
@@ -281,6 +302,9 @@ paths:
             results.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
             Cache-Control: { $ref: '#/components/headers/NoStore' }
           content:
             application/json:
@@ -314,6 +338,9 @@ paths:
             mode.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
             Cache-Control: { $ref: '#/components/headers/NoStore' }
           content:
             application/json:
@@ -352,6 +379,9 @@ paths:
           description: Historical run record; this is not fresh scheduling validation.
           headers:
             X-Request-Id: { $ref: '#/components/headers/RequestId' }
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
             Cache-Control:
               description: History is returned without cache reuse.
               schema: { type: string, const: no-store }
@@ -391,6 +421,9 @@ paths:
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
           content:
             application/json:
               schema:
@@ -453,6 +486,9 @@ paths:
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
+            X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+            X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+            X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
           content:
             application/json:
               schema:
@@ -465,6 +501,15 @@ paths:
           $ref: "#/components/responses/ErrorResponse"
 components:
   headers:
+    AllocationDataSource:
+      description: Server-derived input mode, including on provider error responses. Live requires the actual live input adapter classes.
+      schema: { type: string, enum: [fixture, live] }
+    AllocationDemoExplicit:
+      description: True only for explicitly selected fixture configuration. An implicit fixture source requires a deliberate Explorer demo choice.
+      schema: { type: string, enum: ['true', 'false'] }
+    AllocationValidationConfigured:
+      description: True only when actual live input adapters and a same-origin Platform validator are configured. This is not validation evidence or a readiness probe.
+      schema: { type: string, enum: ['true', 'false'] }
     RequestId:
       description: Generated per response; equals traceId in error bodies.
       schema: { type: string, format: uuid }
@@ -496,6 +541,9 @@ components:
         generic.
       headers:
         X-Request-Id: { $ref: '#/components/headers/RequestId' }
+        X-Allocation-Data-Source: { $ref: '#/components/headers/AllocationDataSource' }
+        X-Allocation-Demo-Explicit: { $ref: '#/components/headers/AllocationDemoExplicit' }
+        X-Allocation-Validation-Configured: { $ref: '#/components/headers/AllocationValidationConfigured' }
         X-Allocation-Persistence: { $ref: '#/components/headers/AllocationPersistence' }
         X-Allocation-Run-Id: { $ref: '#/components/headers/AllocationRunId' }
       content:
@@ -557,7 +605,8 @@ components:
         startTime, endTime, roomCode, moduleCodes, moduleTitle, sessionType,
         group, reportedLecturerIds, lecturerAssignmentStatus, roomOccupancyKnown,
         studentGroupsVerified, sourceFile, sourceRevision, simulationOnly,
-        facultyAuthorizedForLiveUse, readiness]
+        facultyAuthorizedForLiveUse, editVersion, registeredStudents, requiredFacilities,
+        requiredWorkingComputers, studentGroupIds, readiness]
       properties:
         id:
           type: string
@@ -583,6 +632,20 @@ components:
         sourceRevision: { type: [string, 'null'], description: Source provenance, not a numeric scenario revision. }
         simulationOnly: { type: [boolean, 'null'] }
         facultyAuthorizedForLiveUse: { type: [boolean, 'null'] }
+        editVersion: { type: [integer, 'null'], minimum: 0, maximum: 9007199254740991, description: Version of this reference-row edit; never a scenario revision. }
+        registeredStudents: { type: [integer, 'null'], minimum: 1, maximum: 100000, description: Reported enrollment; null means unknown. }
+        requiredWorkingComputers: { type: [integer, 'null'], minimum: 0, maximum: 100000 }
+        requiredFacilities:
+          type: [array, 'null']
+          maxItems: 100
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Id' }
+          description: Null means unknown; an explicit empty array reports no required facilities.
+        studentGroupIds:
+          type: [array, 'null']
+          maxItems: 100
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Id' }
         readiness:
           type: object
           additionalProperties: false
@@ -1391,6 +1454,7 @@ components:
         message: { type: string }
         traceId: { type: string }
         details:
+          description: Dependency failures contain a provider label and optional allowlisted canonical field names, never raw source values or credentials. Request-validation failures may contain field/message entries.
           oneOf:
             - { type: object, additionalProperties: true }
             - { type: array, items: { type: object } }

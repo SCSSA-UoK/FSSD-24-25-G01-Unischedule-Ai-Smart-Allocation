@@ -2,7 +2,24 @@
 
 Allocation supports two server-selected input modes. `fixture` is the default and uses the seven fictional scenarios. `live` uses authenticated HTTP reads from Platform and Facilities. There is no automatic fallback between modes and no browser setting that selects an upstream origin or service token.
 
-The adapters implement the wire contract below. The current team branches do not yet supply these endpoints and credentials with the required semantics. Tests using owned loopback HTTP servers verify the adapter contract; they do not demonstrate integration with the team's deployed services.
+The adapters implement the wire contract below. For [issue #26](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/issues/26), current `develop` still lacks prerequisite [Facilities allocation endpoints (#24)](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/issues/24) and [dated Platform scenario/validation APIs (#25)](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/issues/25). Facilities CRUD and weekly session editing do not replace those contracts. The Allocation changes can be checked against owned HTTP contract peers; completing team-service acceptance still requires the prerequisite implementations and credentials.
+
+## Select live inputs explicitly
+
+Configure the existing server-only variables in the ignored root environment or the Allocation process: `PLATFORM_BASE_URL`, `PLATFORM_SERVICE_TOKEN`, `FACILITIES_BASE_URL`, `FACILITIES_SERVICE_TOKEN`, `PLATFORM_VALIDATION_BASE_URL` and `PLATFORM_VALIDATION_TOKEN`. Input and validation Platform origins must match. These are service API credentials, not MongoDB passwords. Do not put them in `VITE_` variables or browser requests.
+
+From the repository root:
+
+```powershell
+npm.cmd run dev:allocation -- --live
+npm.cmd run check:allocation
+```
+
+The live profile forces `ALLOCATION_DATA_SOURCE=live` in its backend child without editing `.env`. It checks server-derived live provenance and configured validation, then reads a published scenario to exercise the dated session and physical-input adapters. The connection checker also requires a live scenario snapshot when one is published; a catalogue alone is insufficient. Configuration checks do not grant a valid assessment. Provider errors stop startup or remain visible in the Explorer; they never select fixtures.
+
+Use `npm.cmd run dev:allocation -- --demo` for an explicit isolated fictional demonstration. Existing explicit `ALLOCATION_DATA_SOURCE=fixture` configuration also identifies a demo. A legacy server using the implicit fixture default requires a deliberate **Use demo scenarios** action in the Explorer before requirements are loaded or searches enabled. The fixture choice is never offered as recovery from a live-provider failure.
+
+All Allocation responses include `X-Allocation-Data-Source`, `X-Allocation-Demo-Explicit` and `X-Allocation-Validation-Configured`. These contain only the current mode and configuration booleans. The gateway preserves them, including on errors, so the UI can retain the live source label during a dependency failure. Saved historical records describe their own original mode; runtime configuration does not renew past validation.
 
 ## Imported reference records
 
@@ -12,7 +29,7 @@ The source origin comes from `ALLOCATION_REFERENCE_PLATFORM_URL`, then `PLATFORM
 
 The response uses `source: "platform-reference"` and `purpose: "reference-only"`, independently of the canonical search mode. It includes fetched time, returned and reported counts, count comparison, source flags, warnings and projected session fields. Lecturer names, emails and free-text source notes are omitted; source filenames are reduced to basenames. Unknown boolean flags remain `null`; reported room codes keep their original spelling. `countMatchesReported` compares two reads and does not establish authoritative schedule completeness. Platform caps its list at 500 rows, so a cap warning remains even if the reported count matches.
 
-Each imported record has `readiness.canSearch: false` with missing requirements. Weekly times need an explicit dated occurrence. Allocation also needs enrollment, equipment/computer requirements, verified lecturer/group constraints, confirmed room capacities and facilities, versioned restrictions and a versioned scenario. A room code alone does not establish physical suitability or availability. Source revisions are provenance strings, not numeric scenario revisions. Simulation-only and faculty authorization flags are shown as reported; importing rows grants no validation authority.
+Each imported record has `readiness.canSearch: false` with missing requirements. The projection now preserves reported `editVersion`, `registeredStudents`, `requiredFacilities`, `requiredWorkingComputers` and `studentGroupIds` when the session editor supplies them. Null remains unknown; an explicit zero/empty list remains a reported value. Missing-requirement messages are conditional on those facts. Weekly times still need an explicit dated occurrence, verified lecturer/group constraints, confirmed room capacities and facilities, versioned restrictions and a versioned scenario. A reference-row edit version or source revision is never a numeric scenario revision. Simulation-only and faculty authorization flags are shown as reported; importing rows grants no validation authority.
 
 On `/allocation`, select and filter imported records to inspect these facts. The scenario-search workspace remains separate and uses its configured fixture/live clients. Reference IDs are never substituted into fictional scenarios, and unavailable Platform reads do not produce invented records. Full recommendations from imported records require the missing verified inputs and agreed upstream contracts below.
 
@@ -115,8 +132,25 @@ Live batch `validationStatus` is the common status when all nonempty assessments
 
 ## Failures and verification
 
+Missing catalogue/Facilities endpoints report `DEPENDENCY_API_MISSING`; source services rejecting incomplete requirements report `DEPENDENCY_DATA_INCOMPLETE`. Schema failures remain `DEPENDENCY_INVALID_RESPONSE`. Diagnostic details contain only a provider label and allowlisted field names, never source values, credentials or URLs. A scenario that disappears still reports `SCENARIO_NOT_FOUND` and prompts a catalogue refresh. Changed scenario/room versions require a new search before another validation submission.
+
 Authentication rejection, unavailable routes, timeouts, malformed JSON, oversized bodies and invalid snapshots are explicit errors with trace references. Raw peer response bodies and service tokens are not exposed. Live mode never substitutes a successful fictional result when a peer is unavailable.
 
 Run `npm.cmd test` from this service directory. Live-client and live-integration checks use their own local HTTP servers with fictional contract data and test credentials. They cover request authentication, source/identity binding, failures, stale versions and evidence freshness. The local MongoDB restart check independently forces fixture input mode and loopback storage, even when the invoking environment contains live configuration. Browser rendering checks using intercepted live-shaped responses are also contract tests. Existing fixture benchmarks exclude HTTP, storage and validation; their timings do not measure the live service flow.
 
 A real team demonstration still requires the peer owners to supply the above endpoints, agreed credentials and real dated/versioned records, then reproduce authenticated reads, valid/conflicting/stale assessments and the separately authorized Operations-to-Platform simulation application. Allocation has no booking-application endpoint.
+
+### Reproduce the owned live contract checks
+
+```powershell
+npm.cmd run test:live-contract --prefix services/allocation-service
+npm.cmd run test:e2e:allocation-live --prefix apps/react-web
+```
+
+The first command starts a separate production Allocation process with explicit live configuration and authenticated loopback test peers. The second builds the React app and drives the actual browser, gateway, Allocation process and those peers without intercepting browser API replies. Both use explicit synthetic dated records and non-fixture scenario IDs, skip private `.env` and Atlas, and leave source schedules unchanged. They test the 60-student case (45 seats rejected, closed 80-seat room rejected, free 70-seat projector room selected), a complete two-way swap, no match, version changes and disconnected providers. Generation/scoring stays pending until complete-plan test-peer evidence is checked.
+
+These are **contract tests**, not implementations or deployment proof of #24/#25. A separate in-memory history test checks live search/score/assessment records; it does not claim MongoDB durability. Browser reports remain local and ignored. The [review screenshot](../../docs/evidence/allocation-live-contract-validation.png) shows the synthetic contract-peer assessment through the real adapters and gateway; it is not evidence of a deployed Platform assessment. Once the real prerequisite services exist, repeat the same flow with an isolated dated scenario and verified room facts before closing #26.
+
+### Explain eligibility and scoring
+
+Capacity, required equipment, working computers, dated closures/outages, occupied rooms and lecturer/group conflicts are hard constraints: failing one excludes the assignment. Unknown required facts stop the request rather than lowering a score. For eligible complete proposals, the existing cost is `100 * displaced sessions + 200 * time changes + 10 * building changes + unused seats / 10`; lower is preferred. Search keeps session times unchanged. A low cost does not grant Platform validity, approval or permission to apply a move.

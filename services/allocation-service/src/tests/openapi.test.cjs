@@ -85,7 +85,7 @@ function contractRunStore() {
 
 test('draft OpenAPI identifies the implemented routes without claiming a live Platform peer', () => {
   assert.equal(contract.openapi, '3.1.0');
-  assert.equal(contract.info.version, '0.11.0');
+  assert.equal(contract.info.version, '0.12.0');
   assert.equal(contract.servers[0].url, 'http://localhost:4001');
   assert.deepEqual(Object.keys(contract.paths).sort(), [
     '/allocation/analytics', '/allocation/candidates', '/allocation/multi-step', '/allocation/reference-sessions', '/allocation/results/{runId}', '/allocation/room-swaps',

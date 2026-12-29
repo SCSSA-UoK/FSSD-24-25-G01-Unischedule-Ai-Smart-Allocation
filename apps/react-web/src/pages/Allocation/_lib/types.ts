@@ -1,6 +1,6 @@
 export type DataMode = "fixture" | "live";
 export type ScenarioChoice = { scenarioId: string; name: string; affectedSessionId?: string };
-export type ScenarioCatalog = { mode: DataMode; scenarios: ScenarioChoice[] };
+export type ScenarioCatalog = { mode: DataMode; scenarios: ScenarioChoice[]; fixtureDemoExplicit: boolean };
 export type AllocationSession = {
   sessionId: string;
   lecturerId: string;

@@ -6,7 +6,7 @@ const { PlatformReferenceClient } = require('../services/allocation-service/src/
 async function startDemoBackend({ port = 4001 } = {}) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('The demo Allocation port must be from 1 to 65535.');
   const referenceClient = new PlatformReferenceClient({ baseUrl: 'http://127.0.0.1:8081', timeoutMs: 5000 });
-  const app = createApp({ referenceClient });
+  const app = createApp({ referenceClient, fixtureDemoExplicit: true });
   const server = await new Promise((resolve, reject) => {
     const listener = app.listen(port, '127.0.0.1');
     listener.once('error', reject);

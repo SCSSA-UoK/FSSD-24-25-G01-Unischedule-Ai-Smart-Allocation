@@ -8,6 +8,7 @@ import styles from "./imported-records.module.css";
 const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 const show = (value: string | number | null) => value === null || value === "" ? "Not recorded" : value;
 const flag = (value: boolean | null) => value === null ? "Not recorded" : value ? "Yes" : "No";
+const reportedList = (value: string[] | null) => value === null ? "Not recorded" : value.length ? value.join(", ") : "None reported";
 const retrievedTime = (value: string) => new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Colombo",
 }).format(new Date(value));
@@ -79,12 +80,17 @@ export default function ImportedRecords() {
             <p className={styles.recordId}>{selected.id}</p>
             <dl className={styles.facts}>
               <div><dt>Original record ID</dt><dd>{show(selected.originalSessionId)}</dd></div>
+              <div><dt>Record edit version</dt><dd>{show(selected.editVersion)}</dd></div>
               <div><dt>Module codes</dt><dd>{selected.moduleCodes.join(" / ") || "Not recorded"}</dd></div>
               <div><dt>Academic year / semester</dt><dd>{show(selected.academicYear)} / {show(selected.semester)}</dd></div>
               <div><dt>Year of study / session type</dt><dd>{show(selected.yearOfStudy)} / {show(selected.sessionType)}</dd></div>
               <div><dt>Weekly time</dt><dd>{show(selected.dayOfWeek)} · {show(selected.startTime)} – {show(selected.endTime)}<small>No calendar date is supplied by this weekly record.</small></dd></div>
               <div><dt>Reported room / group</dt><dd>{show(selected.roomCode)} / {show(selected.group)}</dd></div>
               <div><dt>Reported lecturer IDs</dt><dd>{selected.reportedLecturerIds.join(", ") || "Not recorded"}</dd></div>
+              <div><dt>Registered students reported</dt><dd>{show(selected.registeredStudents)}</dd></div>
+              <div><dt>Required facilities reported</dt><dd>{reportedList(selected.requiredFacilities)}</dd></div>
+              <div><dt>Working computers required</dt><dd>{show(selected.requiredWorkingComputers)}</dd></div>
+              <div><dt>Student group IDs reported</dt><dd>{reportedList(selected.studentGroupIds)}</dd></div>
               <div><dt>Lecturer assignment</dt><dd>{show(selected.lecturerAssignmentStatus)}</dd></div>
               <div><dt>Room occupancy known</dt><dd>{flag(selected.roomOccupancyKnown)}</dd></div>
               <div><dt>Student groups verified</dt><dd>{flag(selected.studentGroupsVerified)}</dd></div>
