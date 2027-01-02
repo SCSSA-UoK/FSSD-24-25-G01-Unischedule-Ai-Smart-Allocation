@@ -192,6 +192,9 @@
 .ops-field input,
 .ops-field select,
 .ops-field textarea {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   padding: 8px 10px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;

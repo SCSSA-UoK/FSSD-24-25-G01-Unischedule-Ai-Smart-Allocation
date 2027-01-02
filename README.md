@@ -7,6 +7,8 @@
 
 For local development, start Platform with `mvn spring-boot:run` in `services/platform-service`; it also starts Allocation and Facilities. In a separate terminal run `npm run dev` in `apps/react-web` for the frontend. Install each Node service's dependencies first and keep the team's database settings in the root `.env`. See [local setup](docs/allocation-setup.md). `npm run check:allocation` from the root diagnoses Allocation connections.
 
+For the dated room-closure example, see the [room-outage demonstration and viva handoff](docs/room-outage-demo.md). `npm run demo:room-outage` runs two isolated contract rounds and reports the remaining real-service dependencies; it does not start a complete AI workflow or change faculty data.
+
 ## 1. Project Overview
 
 UniSchedule AI is an intelligent university timetable recovery and campus resource management platform developed using a microservice architecture.
