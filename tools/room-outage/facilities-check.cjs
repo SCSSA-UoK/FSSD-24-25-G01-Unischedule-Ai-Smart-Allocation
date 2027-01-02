@@ -72,13 +72,12 @@ function facilitiesSource(ref) {
 
 function publicationFor(fixture) {
   assert.match(fixture.provenance, /synthetic/i, 'Only an explicitly synthetic fixture may be published by this check.');
-  assert.equal(fixture.scenarioId, 'room-outage-2027-01-11-direct', 'Use the shared direct room-outage fixture.');
   return {
     _id: 'current', restrictionCoverage: 'complete',
     rooms: fixture.rooms.map(room => ({
       code: fixture.roomLabels[room.roomId], platformRoomId: room.roomId, capacity: room.seats,
       equipment: [...room.features], workingComputers: room.usableComputers, building: room.building,
-    })),
+    })).concat(fixture.unpublished),
     restrictions: fixture.restrictions.map(restriction => ({
       ...structuredClone(restriction),
       startAt: new Date(restriction.startAt).toISOString().replace('.000Z', 'Z'),
@@ -122,8 +121,8 @@ async function runFacilitiesCheck({ ref = 'origin/feature/facilities-allocation-
   const pass = name => checks.push({ name, status: 'passed' });
 
   try {
-    for (const authorization of [undefined, 'Bearer deliberately-wrong-synthetic-token']) {
-      const response = await fetch(`${baseUrl}/facilities/rooms`, {
+    for (const endpoint of ['rooms', 'restrictions']) for (const authorization of [undefined, 'Bearer deliberately-wrong-synthetic-token']) {
+      const response = await fetch(`${baseUrl}/facilities/${endpoint}`, {
         headers: authorization ? { authorization } : {}, signal: AbortSignal.timeout(5000),
       });
       assert.equal(response.status, 401, 'The selected Facilities app must reject absent/wrong service credentials.');
@@ -134,46 +133,70 @@ async function runFacilitiesCheck({ ref = 'origin/feature/facilities-allocation-
     const snapshot = await facilitiesClient.getRoomSnapshot();
     assert.equal(snapshot.mode, 'live');
     assert.match(snapshot.facilitiesVersion, /^[a-f0-9]{64}$/);
-    assert.deepEqual(snapshot.rooms.map(room => room.roomId).sort(), ['A7406', 'ROOM45', 'ROOM70']);
+    assert.deepEqual(snapshot.rooms.map(room => room.roomId).sort(), ['A11201', 'A11207', 'A7308', 'A7406']);
     const generated = await generateDirectCandidates(fixture.request, clients);
-    assert.deepEqual(generated.candidates.map(candidate => candidate.moves[0].toRoomId), ['ROOM70']);
-    assert.ok(generated.roomChecks.find(room => room.roomId === 'ROOM45').reasons.some(reason => reason.code === 'CAPACITY_EXCEEDED'));
+    assert.deepEqual(generated.candidates.map(candidate => candidate.moves[0].toRoomId), ['A11201']);
+    assert.ok(generated.roomChecks.find(room => room.roomId === 'A7308').reasons.some(reason => reason.code === 'CAPACITY_EXCEEDED'));
     assert.ok(generated.reasons.some(reason => reason.includes('Current room A7406 was excluded')));
     const target = fixture.sessions.find(session => session.sessionId === fixture.request.affectedSessionId);
     const originalRoom = snapshot.rooms.find(room => room.roomId === target.roomId);
     assert.ok(evaluateRoomChecks(originalRoom, target, { sessions: fixture.sessions, restrictions: snapshot.restrictions })
       .reasons.some(reason => reason.code === 'ROOM_CLOSED'));
-    pass('Actual Facilities HTTP facts feed Allocation: closure and undersized-room checks leave only ROOM70');
+    pass('Actual Facilities HTTP facts feed Allocation: closure and undersized-room checks leave only A11201');
+
+    assert.ok(generated.roomChecks.find(room => room.roomId === 'A11207').reasons.some(r => r.code === 'MISSING_FACILITY'));
+    assert.equal(snapshot.rooms.some(room => room.roomId === 'A7309'), false);
+    pass('No projector and unpublished unknown facts cannot enter the proposal');
+    const check = session => evaluateRoomChecks(originalRoom, session, snapshot);
+    for (const [start, end, closed] of [['08:00','09:00',false], ['08:59','09:01',true],
+      ['11:59','12:01',true], ['12:00','13:00',false], ['14:00','15:00',false]]) {
+      const at = time => '2027-01-11T' + time + ':00+05:30';
+      assert.equal(check({ ...target, startAt: at(start), endAt: at(end) }).eligible, !closed);
+    }
+    pass('Only overlapping sessions are blocked by the half-open maintenance window');
+    const lab = { ...snapshot.rooms.find(r => r.roomId === 'A11201'), features: ['projector', 'computers'], usableComputers: 20 };
+    const labClass = { ...target, requiredWorkingComputers: 21 };
+    assert.ok(evaluateRoomChecks(lab, labClass).reasons.some(r => r.code === 'INSUFFICIENT_COMPUTERS'));
+    pass('A lab with too few working computers is unsuitable');
+    publication.restrictions[0].endAt = '2027-01-11T07:00:00Z';
+    const changedVersion = (await facilitiesClient.getRoomSnapshot()).facilitiesVersion;
+    assert.notEqual(changedVersion, snapshot.facilitiesVersion);
+    publication = structuredClone(baselinePublication);
+    pass('Changing only maintenance end time changes the shared version');
 
     const scored = await scoreCandidates({
       ...fixture.request, facilitiesVersion: generated.facilitiesVersion,
       candidates: generated.candidates.map(({ candidateId, moves }) => ({ candidateId, moves })),
     }, clients);
-    const destination = fixture.rooms.find(room => room.roomId === 'ROOM70');
+    const destination = fixture.rooms.find(room => room.roomId === 'A11201');
     const expectedCost = (destination.seats - target.registeredStudents) / 10 + (destination.building === originalRoom.building ? 0 : 10);
     assert.equal(scored.rankedCandidates[0].cost, expectedCost);
     assert.equal(scored.rankedCandidates[0].validationStatus, 'pending');
     pass('Existing fixed scoring computes the direct cost without granting Platform validity');
 
-    publication.rooms.find(room => room.platformRoomId === 'ROOM45').capacity = null;
+    publication.rooms.find(room => room.platformRoomId === 'A7308').capacity = null;
     const partial = await facilitiesClient.getRoomSnapshot();
-    assert.equal(partial.rooms.some(room => room.roomId === 'ROOM45'), false);
+    assert.equal(partial.rooms.some(room => room.roomId === 'A7308'), false);
     const partialResponse = await fetch(`${baseUrl}/facilities/rooms`, {
       headers: { authorization: `Bearer ${serviceToken}` }, signal: AbortSignal.timeout(5000),
     });
-    assert.equal(partialResponse.headers.get('x-facilities-missing-facts'), '1');
+    assert.equal(partialResponse.headers.get('x-facilities-missing-facts'), '2');
     await partialResponse.arrayBuffer();
     pass('Unknown capacity excludes that room and the real publisher reports its missing-fact count');
     publication = structuredClone(baselinePublication);
 
-    publication.rooms.find(room => room.platformRoomId === 'ROOM70').capacity = 45;
+    publication.rooms.find(room => room.platformRoomId === 'A11201').capacity = 45;
     assert.deepEqual((await generateDirectCandidates(fixture.request, clients)).candidates, []);
     pass('No eligible room produces an empty search through the actual Facilities provider');
     publication = structuredClone(baselinePublication);
 
-    publication.restrictionCoverage = 'unknown';
-    await assert.rejects(facilitiesClient.getRoomSnapshot(), { status: 503, code: 'DEPENDENCY_UNAVAILABLE' });
-    pass('Unknown restriction coverage fails rather than inventing an empty restriction list');
+    for (const coverage of ['unknown', undefined]) {
+      if (coverage) publication.restrictionCoverage = coverage;
+      else delete publication.restrictionCoverage;
+      await assert.rejects(generateDirectCandidates(fixture.request, clients),
+        { status: 503, code: 'DEPENDENCY_UNAVAILABLE' });
+    }
+    pass('Missing and unknown coverage prevent search even for fully equipped rooms');
     publication = structuredClone(baselinePublication);
 
     let release;
@@ -181,7 +204,7 @@ async function runFacilitiesCheck({ ref = 'origin/feature/facilities-allocation-
     const mismatchedClient = new FacilitiesSnapshotClient({ baseUrl, serviceToken, async fetchImpl(url, options) {
       if (url.pathname.endsWith('/rooms')) {
         const response = await fetch(url, options);
-        publication.rooms.find(room => room.platformRoomId === 'ROOM70').capacity = 71;
+        publication.restrictions[0].endAt = '2027-01-11T07:00:00Z';
         release();
         return response;
       }
@@ -201,7 +224,7 @@ async function runFacilitiesCheck({ ref = 'origin/feature/facilities-allocation-
       provenance: { fixture: fixture.provenance, ref, commit, allocationCommit: git(['rev-parse', 'HEAD']), sourceFiles },
       publication: baselinePublication,
       checks,
-      observed: { candidateRoomIds: ['ROOM70'], cost: scored.rankedCandidates[0].cost,
+      observed: { changedVersion, candidateRoomIds: generated.candidates.map(c => c.moves[0].toRoomId), cost: scored.rankedCandidates[0].cost,
         facilitiesVersion: snapshot.facilitiesVersion, requestCount: requests.length, databaseConnection: false },
       limitations: [
         'Selected tracked Facilities source is executed with an injected synthetic publication; no MongoDB or private .env is used.',
@@ -220,4 +243,4 @@ async function runFacilitiesCheck({ ref = 'origin/feature/facilities-allocation-
   }
 }
 
-module.exports = { runFacilitiesCheck };
+module.exports = { runFacilitiesCheck, facilitiesSource, publicationFor };

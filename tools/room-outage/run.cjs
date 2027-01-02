@@ -31,8 +31,11 @@ function optionsFor(args) {
 }
 
 async function runDemo({ facilitiesRef = 'origin/feature/facilities-allocation-api' } = {}) {
-  const allocation = await runAllocationCheck({ rounds: 2 });
+  const allocation = await runAllocationCheck({ rounds: 2, ref: facilitiesRef });
   const facilities = await runFacilitiesCheck({ ref: facilitiesRef });
+  for (const round of allocation.rounds) {
+    if (round.proposal.facilitiesVersion !== facilities.observed.facilitiesVersion) throw Error('Facilities snapshot drift.');
+  }
   const operations = [];
   for (const round of allocation.rounds) operations.push(await runOperationsCheck(round));
   return {
