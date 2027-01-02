@@ -1,7 +1,12 @@
-import { AllocationApiError } from "./client";
+import { AllocationApiError, parseDependencyDetails, responseSourceMode } from "./client";
 
 export type PlatformReferenceSession = {
   id: string;
+  editVersion: number | null;
+  registeredStudents: number | null;
+  requiredFacilities: string[] | null;
+  requiredWorkingComputers: number | null;
+  studentGroupIds: string[] | null;
   originalSessionId: string | null;
   academicYear: string | null;
   semester: string | null;
@@ -60,6 +65,11 @@ function validSession(value: unknown): value is PlatformReferenceSession {
   return record(value) && text(value.id) && value.id.trim().length > 0 && value.id.length <= 200
     && nullableFields.every((field) => nullableText(value[field]))
     && nullableCount(value.yearOfStudy) && strings(value.moduleCodes) && strings(value.reportedLecturerIds)
+    && nullableCount(value.editVersion)
+    && (value.registeredStudents === null || count(value.registeredStudents) && value.registeredStudents > 0)
+    && nullableCount(value.requiredWorkingComputers)
+    && (value.requiredFacilities === null || strings(value.requiredFacilities))
+    && (value.studentGroupIds === null || strings(value.studentGroupIds))
     && flagFields.every((field) => nullableFlag(value[field]))
     && record(value.readiness) && value.readiness.canSearch === false
     && Array.isArray(value.readiness.missing) && value.readiness.missing.length <= 100
@@ -69,6 +79,7 @@ function validSession(value: unknown): value is PlatformReferenceSession {
 
 export async function getReferenceRecords(signal: AbortSignal): Promise<PlatformReferenceRecords> {
   const response = await fetch("/allocation/api/reference-sessions", { signal, cache: "no-store" });
+  const sourceMode = responseSourceMode(response.headers);
   let data: unknown;
   try { data = await response.json(); } catch {
     throw new AllocationApiError("The imported-records service returned an unexpected response.");
@@ -78,6 +89,7 @@ export async function getReferenceRecords(signal: AbortSignal): Promise<Platform
       record(data) && text(data.message) ? data.message : "Imported Platform records could not be loaded.",
       record(data) && text(data.code) ? data.code : undefined,
       record(data) && text(data.traceId) ? data.traceId : response.headers.get("x-request-id") ?? undefined,
+      sourceMode, record(data) ? parseDependencyDetails(data.details) : undefined,
     );
   }
   if (!record(data) || data.source !== "platform-reference" || data.purpose !== "reference-only"

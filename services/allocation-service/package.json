@@ -12,6 +12,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test",
+    "test:live-contract": "node --test src/tests/live-process.test.cjs",
     "test:persistence": "node scripts/check-persistence.cjs",
     "benchmark": "node scripts/benchmark-fixtures.cjs",
     "preview:input": "node src/preview-input.js",

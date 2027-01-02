@@ -4,7 +4,7 @@ const net = require('node:net');
 const { spawn } = require('node:child_process');
 
 const repositoryRoot = path.resolve(__dirname, '..');
-const defaults = { demo: false, port: 3000, gatewayPort: 3100, allocationPort: 4001, help: false };
+const defaults = { demo: false, live: false, port: 3000, gatewayPort: 3100, allocationPort: 4001, help: false };
 const portFlags = { '--port': 'port', '--gateway-port': 'gatewayPort', '--allocation-port': 'allocationPort' };
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -26,9 +26,9 @@ function parseArgs(args) {
     const inline = separator < 0 ? undefined : args[index].slice(separator + 1);
     if (seen.has(flag)) throw new SetupError('Specify each startup option only once.');
     seen.add(flag);
-    if (flag === '--demo' || flag === '--help') {
-      if (inline !== undefined) throw new SetupError('The --demo and --help options do not take a value.');
-      options[flag === '--demo' ? 'demo' : 'help'] = true;
+    if (flag === '--demo' || flag === '--live' || flag === '--help') {
+      if (inline !== undefined) throw new SetupError('The --demo, --live and --help options do not take a value.');
+      options[flag.slice(2)] = true;
     } else if (Object.hasOwn(portFlags, flag)) {
       const raw = inline ?? args[++index];
       if (typeof raw !== 'string' || !/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > 65535) {
@@ -39,6 +39,7 @@ function parseArgs(args) {
       throw new SetupError('Unknown startup option. Run npm run dev:allocation -- --help.');
     }
   }
+  if (options.demo && options.live) throw new SetupError('Choose --live or --demo, never both.');
   if (new Set([options.port, options.gatewayPort, options.allocationPort]).size !== 3) {
     throw new SetupError('Frontend, gateway and Allocation ports must be different.');
   }
@@ -70,7 +71,7 @@ function createLaunchPlans(options, { repoRoot = repositoryRoot, env = process.e
       name: 'Allocation backend',
       args: [options.demo ? path.join(repoRoot, 'tools/allocation-demo-backend.cjs') : 'src/server.js'],
       cwd: path.join(repoRoot, 'services/allocation-service'),
-      env: { ...common, ALLOCATION_PORT: String(options.allocationPort) },
+      env: { ...common, ALLOCATION_PORT: String(options.allocationPort), ...(options.live ? { ALLOCATION_DATA_SOURCE: 'live' } : {}) },
     },
     {
       name: 'React frontend and gateway', args: ['--import', 'tsx', 'server/dev.ts', '--host', '127.0.0.1', '--port', String(options.port)],
@@ -113,9 +114,17 @@ async function waitForReadiness(options, { signal, timeoutMs }) {
   const frontend = `http://127.0.0.1:${options.port}`;
   const gateway = `http://127.0.0.1:${options.gatewayPort}`;
   async function read(url, remaining) {
-    const response = await fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, Math.min(1000, remaining)))]) });
-    if (!response.ok) throw new SetupError(`A required readiness endpoint returned HTTP ${response.status}.`);
+    const response = await fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, Math.min(options.live ? 10000 : 1000, remaining)))]) });
+    if (!response.ok) {
+      let code;
+      try { code = (await response.json()).code; } catch {}
+      throw new SetupError(`A required readiness endpoint returned HTTP ${response.status}${typeof code === 'string' && /^[A-Z_]{1,100}$/.test(code) ? ` (${code})` : ''}.`);
+    }
     if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) throw new SetupError('A readiness endpoint did not return JSON.');
+    if (options.live && url.endsWith('/allocation/scenarios')) {
+      if (response.headers.get('x-allocation-data-source') !== 'live') throw new SetupError('The live profile did not receive live input provenance. No fixture fallback is allowed.');
+      if (response.headers.get('x-allocation-validation-configured') !== 'true') throw new SetupError('Configure the matching Platform validation origin and server-only validation credential before starting the live profile.');
+    }
     return response.json();
   }
   while (Date.now() < deadline && !signal.aborted) {
@@ -129,7 +138,14 @@ async function waitForReadiness(options, { signal, timeoutMs }) {
       if (health?.service !== 'allocation-service' || health.status !== 'ok') reason = 'The Allocation health response did not identify this service.';
       else if (!identity || catalogueIdentity(throughGateway) !== identity || catalogueIdentity(throughFrontend) !== identity) reason = 'The backend, gateway and frontend scenario catalogues did not match.';
       else if (options.demo && (direct.mode !== 'fixture' || direct.scenarios.length === 0)) reason = 'The isolated demo did not return a populated fixture catalogue.';
-      else return;
+      else if (options.live && direct.mode !== 'live') reason = 'The live profile cannot use fixture scenarios.';
+      else {
+        if (options.live && direct.scenarios.length) {
+          // This read also requires verified rooms and matching restrictions through the live adapters.
+          await read(`${backend}/allocation/scenarios/${direct.scenarios[0].scenarioId}`, deadline - Date.now());
+        }
+        return;
+      }
     } catch (error) {
       if (signal.aborted) break;
       reason = error instanceof SetupError ? error.message : 'A required local service is not reachable yet.';
@@ -184,7 +200,7 @@ async function stopOwnedChild(entry) {
 async function startAllocation(options, { repoRoot = repositoryRoot, signal, startupTimeoutMs = 45000 } = {}) {
   assertNodeVersion();
   // Validate programmatic callers with the same constraints as the CLI.
-  parseArgs(['--port', String(options.port), '--gateway-port', String(options.gatewayPort), '--allocation-port', String(options.allocationPort)]);
+  parseArgs([...(options.demo ? ['--demo'] : []), ...(options.live ? ['--live'] : []), '--port', String(options.port), '--gateway-port', String(options.gatewayPort), '--allocation-port', String(options.allocationPort)]);
   if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1) throw new SetupError('Startup timeout must be a positive integer.');
   const problems = dependencyProblems(repoRoot);
   if (problems.length) throw new SetupError(problems.join('\n'));
@@ -229,7 +245,7 @@ async function startAllocation(options, { repoRoot = repositoryRoot, signal, sta
     }
     signal?.addEventListener('abort', onAbort, { once: true });
     if (signal?.aborted) void stop();
-    console.log(options.demo ? 'Starting isolated Allocation fixture demo (no MongoDB required)…' : 'Starting Allocation with your normal service configuration…');
+    console.log(options.demo ? 'Starting isolated Allocation fixture demo (no MongoDB required)…' : options.live ? 'Starting Allocation with authenticated live providers…' : 'Starting Allocation with your normal service configuration…');
     await Promise.race([waitForReadiness(options, { signal: controller.signal, timeoutMs: startupTimeoutMs }), failure]);
     if (controller.signal.aborted) throw new SetupError('Allocation startup was cancelled.');
     const url = `http://127.0.0.1:${options.port}/allocation`;
@@ -244,10 +260,11 @@ async function startAllocation(options, { repoRoot = repositoryRoot, signal, sta
 }
 
 function help() {
-  console.log(`Usage: ${npmCommand} run dev:allocation -- [--demo] [--port 3000] [--gateway-port 3100] [--allocation-port 4001]
+  console.log(`Usage: ${npmCommand} run dev:allocation -- [--demo | --live] [--port 3000] [--gateway-port 3100] [--allocation-port 4001]
 
 --demo            Isolated fixture backend, with no MongoDB or root .env loading.
-Without --demo    Use the normal Allocation backend configuration.
+--live            Require live providers and configured Platform validation; never use fixtures.
+Without either    Use the normal Allocation backend configuration.
 --help            Show this help without starting services.
 
 Install service and frontend dependencies first, from the repository root:

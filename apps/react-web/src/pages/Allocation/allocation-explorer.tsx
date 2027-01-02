@@ -9,6 +9,7 @@ import type { DataMode, RoomCandidate, ScenarioChoice, ScenarioDetails, SearchRe
 import { saveComparisonDraft } from "./_lib/comparison-transfer";
 import ImportedRecords from "./imported-records";
 import ConnectionHelp from "./connection-help";
+import AllocationNavigation from "./allocation-navigation";
 import styles from "./allocation.module.css";
 
 const localTime = (value: string) => new Intl.DateTimeFormat("en-GB", {
@@ -54,6 +55,8 @@ export default function AllocationExplorer() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<AllocationApiError | null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [fixtureDemoExplicit, setFixtureDemoExplicit] = useState(false);
+  const [demoAccepted, setDemoAccepted] = useState(false);
   const [scenarioId, setScenarioId] = useState("");
   const [scenario, setScenario] = useState<ScenarioDetails | null>(null);
   const [scenarioLoading, setScenarioLoading] = useState(false);
@@ -72,26 +75,34 @@ export default function AllocationExplorer() {
   const searchVersion = useRef(0);
   const inFlight = useRef(false);
   const selected = scenario?.sessions.find((session) => session.sessionId === sessionId);
-  const catalogReady = !catalogLoading && !catalogError && !!catalogMode && catalog.length > 0;
+  const demoReady = catalogMode !== "fixture" || fixtureDemoExplicit || demoAccepted;
+  const catalogReady = !catalogLoading && !catalogError && !!catalogMode && catalog.length > 0 && demoReady;
   const searchReady = catalogReady && !scenarioLoading && !scenarioError && !!selected
     && scenario?.scenarioId === scenarioId && scenario.mode === catalogMode;
 
   useEffect(() => {
     const controller = new AbortController();
     setCatalogLoading(true); setCatalogError(null); setCatalogMode(null); setCatalog([]); setScenarioId("");
+    setFixtureDemoExplicit(false); setDemoAccepted(false);
     setScenario(null); setScenarioError(null); setScenarioLoading(false); setSessionId(""); clearSearch();
-    getScenarios(controller.signal).then(({ mode, scenarios: items }) => {
+    getScenarios(controller.signal).then(({ mode, scenarios: items, fixtureDemoExplicit: explicit }) => {
       if (controller.signal.aborted) return;
       setCatalog(items);
       setCatalogMode(mode);
-      setScenarioId(items[0]?.scenarioId ?? "");
-    }).catch((error) => { if (!controller.signal.aborted) setCatalogError(errorFor(error)); })
+      setFixtureDemoExplicit(explicit);
+      setScenarioId(mode === "fixture" && !explicit ? "" : items[0]?.scenarioId ?? "");
+    }).catch((error) => {
+      if (!controller.signal.aborted) {
+        const failure = errorFor(error);
+        setCatalogError(failure); setCatalogMode(failure.sourceMode ?? null);
+      }
+    })
       .finally(() => { if (!controller.signal.aborted) setCatalogLoading(false); });
     return () => controller.abort();
   }, [catalogAttempt]);
 
   useEffect(() => {
-    if (!scenarioId || !catalogMode) {
+    if (!scenarioId || !catalogMode || !demoReady) {
       setScenario(null); setScenarioLoading(false); setScenarioError(null); setSessionId("");
       return;
     }
@@ -106,7 +117,7 @@ export default function AllocationExplorer() {
     }).catch((error) => { if (!controller.signal.aborted) setScenarioError(errorFor(error)); })
       .finally(() => { if (!controller.signal.aborted) setScenarioLoading(false); });
     return () => controller.abort();
-  }, [scenarioId, scenarioAttempt, catalog, catalogMode]);
+  }, [scenarioId, scenarioAttempt, catalog, catalogMode, demoReady]);
 
   useEffect(() => () => { activeSearch.current?.abort(); }, []);
 
@@ -118,7 +129,7 @@ export default function AllocationExplorer() {
 
   function reloadScenario() {
     clearSearch();
-    if (catalogError || !catalogMode || !scenarioId || scenarioError?.code === "SOURCE_MODE_CHANGED") setCatalogAttempt((value) => value + 1);
+    if (catalogError || !catalogMode || !scenarioId || ["SOURCE_MODE_CHANGED", "SCENARIO_NOT_FOUND"].includes(scenarioError?.code ?? searchError?.code ?? "")) setCatalogAttempt((value) => value + 1);
     else setScenarioAttempt((value) => value + 1);
   }
 
@@ -165,12 +176,13 @@ export default function AllocationExplorer() {
   const waitingForInputs = catalogLoading || scenarioLoading;
   const inputFailure = !!catalogError || !!scenarioError;
   const resultsHeading = inputFailure ? "Search unavailable" : waitingForInputs ? "Loading search inputs"
-    : !catalog.length ? "No scenarios to search" : !searchReady ? "Select search inputs"
+    : !catalog.length ? "No scenarios to search" : !demoReady ? "Choose demonstration mode" : !searchReady ? "Select search inputs"
       : cancelled ? "Search cancelled" : "Ready when you are";
   const resultsDescription = inputFailure ? "Scenario data or session requirements could not be loaded. Use the retry controls to restore the connection before searching."
     : waitingForInputs ? "Waiting for the scenario source and session requirements before a search can start."
       : !catalog.length ? "The connected source has not published any allocation scenarios. Imported weekly records remain reference only."
-        : !searchReady ? "Select an available scenario and session to load the requirements."
+        : !demoReady ? "Choose Use demo scenarios to work with the fictional examples. They do not use live timetable records."
+          : !searchReady ? "Select an available scenario and session to load the requirements."
           : cancelled ? "No results from the cancelled request will be shown." : "Choose a scenario, review its requirements and find room proposals.";
 
   return <div className={styles.shell}>
@@ -179,16 +191,22 @@ export default function AllocationExplorer() {
       <nav className={styles.nav}><Link to="/allocation/results" className={styles.backLink}>Saved results</Link><Link to="/allocation/analytics" className={styles.backLink}>Run analytics</Link><Link to="/" className={styles.backLink}>Timetable explorer <ArrowUpRight size={16} aria-hidden="true" /></Link></nav>
     </header>
     <main>
+      <AllocationNavigation />
       <section className={styles.hero}>
         <div><p className={styles.eyebrow}>ROOMS &amp; RECOVERY</p><h1>Allocation explorer</h1><p>Find a suitable room and compare bounded recovery proposals.</p></div>
-        <div><p className={styles.help}>Scenario search mode</p><span className={styles.fixtureBadge}><span />{catalogError ? "Connection unavailable" : catalogLoading ? "Data source pending" : catalogMode === "live" ? "Live service data" : catalogMode === "fixture" ? "Fixture data" : "Connection unavailable"}</span></div>
+        <div><p className={styles.help}>Scenario search mode</p><span className={styles.fixtureBadge}><span />{catalogMode === "live" ? "Live service data" : catalogError ? "Connection unavailable" : catalogLoading ? "Data source pending" : catalogMode === "fixture" ? "Fixture data" : "Connection unavailable"}</span></div>
       </section>
       <ImportedRecords />
       <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>{catalogMode === "fixture" ? "These are fictional scenarios. " : catalogMode === "live" ? "Scenario and room facts come from the configured services. " : "The scenario data source has not been confirmed. "}Proposals are pending Platform validation and do not change timetable bookings.</p></div>
+      {!catalogLoading && !catalogError && catalogMode === "fixture" && !demoReady && catalog.length > 0 && <section className={styles.warning} aria-label="Demonstration mode">
+        <strong>Demonstration scenarios are available</strong><p>The service is using fictional examples. Choose this mode explicitly before loading their requirements.</p>
+        <button className={styles.secondary} onClick={() => { setDemoAccepted(true); setScenarioId(catalog[0]?.scenarioId ?? ""); }}>Use demo scenarios</button>
+      </section>}
 
       <div className={styles.workspace}>
         <section className={styles.searchPanel} aria-labelledby="search-heading">
           <div className={styles.panelTitle}><Search size={19} aria-hidden="true" /><h2 id="search-heading">Set up a search</h2></div>
+          <button className={styles.secondary} disabled={catalogLoading || busy} onClick={() => setCatalogAttempt((value) => value + 1)}>Refresh scenarios</button>
           {catalogError && <><ErrorNotice error={catalogError} /><button className={styles.secondary} onClick={() => setCatalogAttempt((value) => value + 1)}>Retry loading scenarios</button></>}
           {!catalogLoading && !catalogError && catalog.length === 0 && <p role="status" className={styles.help}>No allocation scenarios are available from the configured source. Imported weekly records need complete requirements before they can become search scenarios.</p>}
           <form onSubmit={submit}>

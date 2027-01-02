@@ -1,0 +1,4 @@
+.navigation { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.navigation a { padding: 9px 12px; border: 1px solid #d9e2ef; border-radius: 7px; background: #fff; text-decoration: none; color: #49658c; font-size: 12px; line-height: 1.5; }
+.navigation a[aria-current="page"] { color: #234f9c; border-color: #b8cfee; background: #edf4ff; font-weight: 600; }
+.navigation a:focus-visible { outline: 3px solid #94b8ff; outline-offset: 3px; }

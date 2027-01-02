@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
-dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
+dotenv.config({ path: process.env.FRONTEND_ENV_FILE || fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
 export const appRoot = fileURLToPath(new URL("../", import.meta.url));
 export function listenOptions() {
   const args = process.argv.slice(2);

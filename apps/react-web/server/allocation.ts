@@ -96,7 +96,7 @@ export async function forward(request: Request, path: string[]) {
       if (signal.aborted) throw new ProxyError(504, "ALLOCATION_TIMEOUT", "The allocation service took too long to respond. Please try again.");
       throw new ProxyError(502, "ALLOCATION_UNAVAILABLE", "The allocation service is unavailable. Please try again shortly.");
     }
-    for (const name of ["x-request-id", "x-allocation-persistence", "x-allocation-run-id"]) {
+    for (const name of ["x-request-id", "x-allocation-persistence", "x-allocation-run-id", "x-allocation-data-source", "x-allocation-demo-explicit", "x-allocation-validation-configured"]) {
       const value = upstream.headers.get(name);
       if (value && value.length <= 100) headers.set(name, value);
     }

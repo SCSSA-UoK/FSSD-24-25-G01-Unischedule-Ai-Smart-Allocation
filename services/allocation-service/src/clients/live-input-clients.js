@@ -21,12 +21,28 @@ const RestrictionsSchema = z.object({
   restrictions: FacilitiesSnapshotSchema.shape.restrictions,
 }).strict();
 
-function invalidResponse() {
-  return new AllocationInputError(502, 'DEPENDENCY_INVALID_RESPONSE', 'An input service returned unusable data.');
+const SCHEMA_FIELDS = new Set([
+  'mode', 'scenarios', 'scenarioId', 'name', 'affectedSessionId', 'scenarioRevision', 'timezone',
+  'constraints', 'allowTimeChanges', 'lecturerUnavailability', 'studentGroupUnavailability',
+  'sessions', 'sessionId', 'lecturerId', 'studentGroupId', 'roomId', 'registeredStudents',
+  'requiredFacilities', 'requiredWorkingComputers', 'startAt', 'endAt', 'facilitiesVersion',
+  'rooms', 'seats', 'features', 'usableComputers', 'building', 'restrictions', 'restrictionId',
+  'kind', 'unavailableFacilities', 'reason',
+]);
+
+function safeFields(error) {
+  const paths = Array.isArray(error?.issues) ? error.issues.map((issue) => issue.path)
+    : Array.isArray(error?.details) ? error.details.map((detail) => String(detail.field ?? '').split('.'))
+      : Array.isArray(error?.details?.fields) ? error.details.fields.map((field) => String(field).split('.')) : [];
+  return [...new Set(paths.map((parts) => parts.filter((part) => SCHEMA_FIELDS.has(part)).join('.')).filter(Boolean))].slice(0, 20);
 }
 
-function parseResponse(parse, value) {
-  try { return parse(value); } catch { throw invalidResponse(); }
+function invalidResponse(provider, fields = []) {
+  return new AllocationInputError(502, 'DEPENDENCY_INVALID_RESPONSE', 'An input service returned unusable data.', { provider, fields });
+}
+
+function parseResponse(parse, value, provider) {
+  try { return parse(value); } catch (error) { throw invalidResponse(provider, safeFields(error)); }
 }
 
 class JsonInputTransport {
@@ -34,8 +50,9 @@ class JsonInputTransport {
   #serviceToken;
   #timeoutMs;
   #fetch;
+  #provider;
 
-  constructor({ baseUrl, serviceToken, timeoutMs = 5000, fetchImpl = fetch }) {
+  constructor({ baseUrl, serviceToken, timeoutMs = 5000, fetchImpl = fetch }, provider) {
     let url;
     try { url = new URL(baseUrl); } catch { throw new Error('Input service URL is invalid.'); }
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
@@ -54,6 +71,7 @@ class JsonInputTransport {
     this.#serviceToken = serviceToken;
     this.#timeoutMs = timeoutMs;
     this.#fetch = fetchImpl;
+    this.#provider = provider;
   }
 
   get origin() { return this.#origin; }
@@ -61,7 +79,7 @@ class JsonInputTransport {
   async get(path, { signal, scenarioNotFound = false } = {}) {
     const controller = new AbortController();
     const combinedSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-    const timeoutError = () => new AllocationInputError(504, 'DEPENDENCY_TIMEOUT', 'An input service did not respond within the time limit.');
+    const timeoutError = () => new AllocationInputError(504, 'DEPENDENCY_TIMEOUT', 'An input service did not respond within the time limit.', { provider: this.#provider });
     let timer;
     let reader;
     let abortListener;
@@ -80,22 +98,28 @@ class JsonInputTransport {
           }
           reader = response.body?.getReader();
           if (response.status === 401 || response.status === 403) {
-            throw new AllocationInputError(503, 'DEPENDENCY_AUTH_FAILED', 'Input service credentials were not accepted.');
+            throw new AllocationInputError(503, 'DEPENDENCY_AUTH_FAILED', 'Input service credentials were not accepted.', { provider: this.#provider });
           }
           if (response.status === 404 && scenarioNotFound) {
             throw new AllocationInputError(404, 'SCENARIO_NOT_FOUND', 'The requested scenario was not found.');
           }
+          if (response.status === 404) {
+            throw new AllocationInputError(503, 'DEPENDENCY_API_MISSING', 'A required allocation input API is not available on the configured service.', { provider: this.#provider });
+          }
+          if (response.status === 422) {
+            throw new AllocationInputError(422, 'DEPENDENCY_DATA_INCOMPLETE', 'The input service cannot provide complete allocation requirements.', { provider: this.#provider });
+          }
           if (response.status !== 200) {
-            throw new AllocationInputError(503, 'DEPENDENCY_UNAVAILABLE', 'An input service is unavailable.');
+            throw new AllocationInputError(503, 'DEPENDENCY_UNAVAILABLE', 'An input service is unavailable.', { provider: this.#provider });
           }
           if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) {
-            throw invalidResponse();
+            throw invalidResponse(this.#provider);
           }
           const declaredLength = response.headers.get('content-length');
           if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_RESPONSE_BYTES)) {
-            throw invalidResponse();
+            throw invalidResponse(this.#provider);
           }
-          if (!reader) throw invalidResponse();
+          if (!reader) throw invalidResponse(this.#provider);
           const chunks = [];
           let bytes = 0;
           while (true) {
@@ -103,13 +127,13 @@ class JsonInputTransport {
             if (combinedSignal.aborted) throw timeoutError();
             if (chunk.done) break;
             bytes += chunk.value.byteLength;
-            if (bytes > MAX_RESPONSE_BYTES) throw invalidResponse();
+            if (bytes > MAX_RESPONSE_BYTES) throw invalidResponse(this.#provider);
             chunks.push(chunk.value);
           }
           try {
             const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, bytes));
             return JSON.parse(text);
-          } catch { throw invalidResponse(); }
+          } catch { throw invalidResponse(this.#provider); }
         })(),
         new Promise((resolve, reject) => {
           abortListener = () => reject(timeoutError());
@@ -121,7 +145,7 @@ class JsonInputTransport {
     } catch (error) {
       if (combinedSignal.aborted) throw timeoutError();
       if (error instanceof AllocationInputError) throw error;
-      throw new AllocationInputError(503, 'DEPENDENCY_UNAVAILABLE', 'An input service is unavailable.');
+      throw new AllocationInputError(503, 'DEPENDENCY_UNAVAILABLE', 'An input service is unavailable.', { provider: this.#provider });
     } finally {
       clearTimeout(timer);
       if (abortListener) combinedSignal.removeEventListener('abort', abortListener);
@@ -132,30 +156,30 @@ class JsonInputTransport {
 
 class PlatformSnapshotClient {
   #transport;
-  constructor(options) { this.#transport = new JsonInputTransport(options); }
+  constructor(options) { this.#transport = new JsonInputTransport(options, 'platform'); }
   get source() { return 'live'; }
   get origin() { return this.#transport.origin; }
 
   async getScenarioCatalog(options) {
     const data = await this.#transport.get('/api/scenarios', options);
-    return parseResponse((value) => CatalogSchema.parse(value), data);
+    return parseResponse((value) => CatalogSchema.parse(value), data, 'platform');
   }
 
   async getScenarioSnapshot(rawScenarioId, options = {}) {
     const scenarioId = parseId(rawScenarioId);
     const data = await this.#transport.get(`/api/scenarios/${scenarioId}/sessions`, { ...options, scenarioNotFound: true });
     return parseResponse((value) => {
-      if (value?.mode !== 'live') throw invalidResponse();
+      if (value?.mode !== 'live') throw invalidResponse('platform', ['mode']);
       const snapshot = parsePlatformSnapshot(value);
-      if (snapshot.scenarioId !== scenarioId) throw invalidResponse();
+      if (snapshot.scenarioId !== scenarioId) throw invalidResponse('platform', ['scenarioId']);
       return snapshot;
-    }, data);
+    }, data, 'platform');
   }
 }
 
 class FacilitiesSnapshotClient {
   #transport;
-  constructor(options) { this.#transport = new JsonInputTransport(options); }
+  constructor(options) { this.#transport = new JsonInputTransport(options, 'facilities'); }
   get source() { return 'live'; }
 
   async getRoomSnapshot({ signal } = {}) {
@@ -166,12 +190,12 @@ class FacilitiesSnapshotClient {
         this.#transport.get('/facilities/rooms', { signal: combinedSignal }),
         this.#transport.get('/facilities/restrictions', { signal: combinedSignal }),
       ]);
-      const rooms = parseResponse((value) => RoomsSchema.parse(value), rawRooms);
-      const restrictions = parseResponse((value) => RestrictionsSchema.parse(value), rawRestrictions);
+      const rooms = parseResponse((value) => RoomsSchema.parse(value), rawRooms, 'facilities');
+      const restrictions = parseResponse((value) => RestrictionsSchema.parse(value), rawRestrictions, 'facilities');
       if (rooms.facilitiesVersion !== restrictions.facilitiesVersion) {
         throw new AllocationInputError(409, 'STALE_FACILITIES', 'Room and restriction versions changed; reload facilities data.');
       }
-      return parseResponse(parseFacilitiesSnapshot, { ...rooms, restrictions: restrictions.restrictions });
+      return parseResponse(parseFacilitiesSnapshot, { ...rooms, restrictions: restrictions.restrictions }, 'facilities');
     } finally {
       controller.abort();
     }

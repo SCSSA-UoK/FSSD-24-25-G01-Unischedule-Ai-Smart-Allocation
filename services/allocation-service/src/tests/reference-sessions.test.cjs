@@ -64,8 +64,11 @@ test('reference projection retains every real-shaped row and all provenance revi
   assert.equal(new Set(result.sessions.map((session) => session.sourceRevision)).size, 4);
   assert.ok(result.sessions.every((session) => session.readiness.canSearch === false));
   assert.ok(result.sessions.every((session) => session.readiness.missing.some((missing) => missing.code === 'ENROLLMENT_REQUIRED')));
-  for (const unexpected of ['scenarioRevision', 'registeredStudents', 'requiredFacilities', 'requiredWorkingComputers', 'startAt', 'endAt', 'candidates']) {
+  for (const unexpected of ['scenarioRevision', 'startAt', 'endAt', 'candidates']) {
     assert.equal(result.sessions[0][unexpected], undefined);
+  }
+  for (const unknown of ['editVersion', 'registeredStudents', 'requiredFacilities', 'requiredWorkingComputers', 'studentGroupIds']) {
+    assert.equal(result.sessions[0][unknown], null);
   }
   assert.deepEqual(source, original);
 });
@@ -107,6 +110,55 @@ test('nullable fields remain unknown and list defaults cannot become a complete 
   assert.equal(result.sessions[0].roomCode, null);
   assert.deepEqual(result.sessions[0].reportedLecturerIds, []);
   assert.match(result.warnings.join(' '), /completeness is unknown/);
+});
+
+test('newly recorded requirements preserve explicit zero and empty lists while remaining reference-only', () => {
+  const source = data([row({
+    editVersion: 4, registeredStudents: 60, requiredFacilities: [], requiredWorkingComputers: 0,
+    studentGroupIds: ['G1', 'G2'], studentGroupsVerified: true,
+  })]);
+  const original = structuredClone(source);
+  const result = projectReferenceData(source);
+  const session = result.sessions[0];
+  assert.equal(session.editVersion, 4);
+  assert.equal(session.registeredStudents, 60);
+  assert.deepEqual(session.requiredFacilities, []);
+  assert.equal(session.requiredWorkingComputers, 0);
+  assert.deepEqual(session.studentGroupIds, ['G1', 'G2']);
+  assert.equal(session.readiness.canSearch, false);
+  const reasons = session.readiness.missing.map((reason) => reason.code);
+  assert.ok(!reasons.includes('ENROLLMENT_REQUIRED'));
+  assert.ok(!reasons.includes('SESSION_REQUIREMENTS_REQUIRED'));
+  for (const remaining of ['DATED_OCCURRENCE_REQUIRED', 'VERIFIED_ROOM_FACTS_REQUIRED', 'VERSIONED_SCENARIO_REQUIRED', 'LECTURER_CONSTRAINTS_REQUIRED', 'STUDENT_GROUP_CONSTRAINTS_REQUIRED']) {
+    assert.ok(reasons.includes(remaining));
+  }
+  assert.match(session.readiness.missing.find((reason) => reason.code === 'STUDENT_GROUP_CONSTRAINTS_REQUIRED').message, /dated availability/);
+  assert.equal(session.scenarioRevision, undefined);
+  assert.deepEqual(source, original);
+});
+
+test('partial requirements are distinguished from fully recorded requirements and absent values remain null', () => {
+  const result = projectReferenceData(data([
+    row({ id: 'partial', registeredStudents: 35, requiredFacilities: ['projector'] }),
+    row({ id: 'unknown', editVersion: null, requiredFacilities: null, requiredWorkingComputers: null, studentGroupIds: null }),
+  ]));
+  const partial = result.sessions[0];
+  assert.equal(partial.requiredWorkingComputers, null);
+  assert.ok(!partial.readiness.missing.some((reason) => reason.code === 'ENROLLMENT_REQUIRED'));
+  assert.ok(partial.readiness.missing.some((reason) => reason.code === 'SESSION_REQUIREMENTS_REQUIRED'));
+  for (const key of ['editVersion', 'registeredStudents', 'requiredFacilities', 'requiredWorkingComputers', 'studentGroupIds']) {
+    assert.equal(result.sessions[1][key], null);
+  }
+});
+
+test('invalid requirement values and ambiguous identifier arrays cannot become displayed allocation facts', () => {
+  for (const change of [
+    { editVersion: -1 }, { editVersion: Number.MAX_SAFE_INTEGER + 1 },
+    { registeredStudents: 0 }, { registeredStudents: 1.5 }, { registeredStudents: 100001 },
+    { requiredWorkingComputers: -1 }, { requiredWorkingComputers: '0' },
+    { requiredFacilities: ['projector', 'projector'] }, { requiredFacilities: ['not a canonical ID'] },
+    { studentGroupIds: ['G1', 'G1'] }, { studentGroupIds: [{ id: 'G1' }] },
+  ]) assert.throws(() => projectReferenceData(data([row(change)])), { status: 502, code: 'PLATFORM_REFERENCE_INVALID_RESPONSE' });
 });
 
 test('count mismatches and the existing 500-row endpoint cap produce independent warnings', () => {

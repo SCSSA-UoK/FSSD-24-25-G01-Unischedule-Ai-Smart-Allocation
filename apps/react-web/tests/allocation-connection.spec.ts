@@ -44,7 +44,9 @@ test('a failed catalogue reload clears previously loaded options and cannot reus
     if (failed) return route.fulfill({ status: 502, json: { code: 'ALLOCATION_UNAVAILABLE', message: 'Reload test: backend stopped.' } });
     const response = await route.fetch();
     const body = await response.json();
-    return route.fulfill({ response, json: { ...body, mode: mismatch ? 'live' : body.mode } });
+    const mode = mismatch ? 'live' : body.mode;
+    return route.fulfill({ response, headers: { ...response.headers(), 'x-allocation-data-source': mode,
+      'x-allocation-demo-explicit': String(mode === 'fixture') }, json: { ...body, mode } });
   });
   await page.goto('/allocation');
   await expect(page.getByRole('alert')).toContainText('data source changed');

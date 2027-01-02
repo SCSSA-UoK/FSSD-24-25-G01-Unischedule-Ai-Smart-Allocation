@@ -42,14 +42,14 @@ Install Node.js **22.12 or later**. Open a terminal at the repository root. Save
 
 ```powershell
 git fetch origin
-git switch fix/allocation-startup-help
-git pull --ff-only origin fix/allocation-startup-help
+git switch develop
+git pull --ff-only origin develop
 npm.cmd ci --prefix services/allocation-service
 npm.cmd ci --prefix apps/react-web
 npm.cmd run dev:allocation -- --demo
 ```
 
-After this fix is merged, updating `develop` can be used instead of checking out the fix branch. Do not reset or discard your work to switch branches.
+The demonstration startup fix is already merged into `develop`. Use the issue branch supplied by the reviewer when checking newer Allocation changes before they are merged. Do not reset or discard your work to switch branches.
 
 Keep the startup terminal open. Wait for the **ready** message and open the exact `/allocation` URL it prints. Default ports are website **3000**, frontend gateway **3100**, and Allocation **4001**. The starter checks all three ports and verifies that the website reaches the newly started backend. It does not reuse an old server or stop another application.
 
@@ -93,6 +93,8 @@ The required checks should pass: Allocation health, the direct scenario API, and
 These are demonstration recommendations, not changes to real bookings. The imported-record panel is a separate view of historical Platform data. Its absence does not prevent demo searches.
 
 ## Enable optional features
+
+For authenticated dated scenarios and verified rooms, follow the [live-input connection guide](../services/allocation-service/LIVE-INTEGRATION.md#select-live-inputs-explicitly), configure the service API URLs/tokens, and run `npm.cmd run dev:allocation -- --live`. This requires the Platform scenario/validation and Facilities allocation contracts; a MongoDB URI and CRUD/reference endpoints alone are insufficient. Live errors never start a fictional demo automatically.
 
 **Imported timetable records:** run Platform using Java 21+ and installed Maven, with the team's existing database settings in the ignored root `.env`. In a separate terminal:
 

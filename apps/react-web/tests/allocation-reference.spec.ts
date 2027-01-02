@@ -15,6 +15,7 @@ const missing = [
 function referenceSession(overrides: Partial<PlatformReferenceSession> = {}): PlatformReferenceSession {
   return {
     id: "reference-record-1", originalSessionId: "source-session-1", academicYear: "2024/2025", semester: "1",
+    editVersion: null, registeredStudents: null, requiredFacilities: null, requiredWorkingComputers: null, studentGroupIds: null,
     yearOfStudy: 2, dayOfWeek: "MONDAY", startTime: "09:00", endTime: "11:00", roomCode: "A7 406",
     moduleCodes: ["TEST2201"], moduleTitle: "Reference module for browser checks", sessionType: "Lecture", group: "Group A",
     reportedLecturerIds: ["reported-lecturer-1"], lecturerAssignmentStatus: "reported-unverified",

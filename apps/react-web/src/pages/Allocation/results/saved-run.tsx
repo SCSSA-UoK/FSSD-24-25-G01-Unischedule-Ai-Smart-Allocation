@@ -4,6 +4,7 @@ import { AllocationApiError } from "../_lib/client";
 import { getStoredRun, isStoredRunId, type SavedCandidate, type SavedOperation, type StoredRun } from "../_lib/stored-run";
 import base from "../allocation.module.css";
 import styles from "./saved-run.module.css";
+import AllocationNavigation from "../allocation-navigation";
 
 type Screen = { kind: "empty" | "loading" } | { kind: "error"; error: AllocationApiError } | { kind: "loaded"; run: StoredRun };
 const operations: Record<SavedOperation, string> = {
@@ -82,7 +83,7 @@ export default function SavedRun() {
 
   return <div className={base.shell}>
     <header className={base.header}><Link className={base.brand} to="/allocation">UniSchedule <b>AI</b></Link><nav className={base.nav}><Link className={base.backLink} to="/allocation">Allocation explorer</Link><Link className={base.backLink} to="/allocation/analytics">Analytics</Link><Link className={base.backLink} to="/">Timetable</Link></nav></header>
-    <main><section className={base.hero}><div><p className={base.eyebrow}>ALLOCATION RUN HISTORY</p><h1>Saved allocation run</h1><p>Open a recorded search, score or assessment by its run ID.</p></div><span className={base.fixtureBadge}>Historical record</span></section>
+    <main><AllocationNavigation /><section className={base.hero}><div><p className={base.eyebrow}>ALLOCATION RUN HISTORY</p><h1>Saved allocation run</h1><p>Open a recorded search, score or assessment by its run ID.</p></div><span className={base.fixtureBadge}>Historical record</span></section>
       <div className={base.notice}><p>This is a saved record. It does not check current room availability, renew validation evidence or approve timetable changes.</p></div>
       <form className={styles.lookup} onSubmit={lookup} aria-label="Find saved run"><label htmlFor="saved-run-id">Run ID<input id="saved-run-id" type="text" autoCapitalize="none" spellCheck={false} value={input} onChange={(event) => setInput(event.target.value)} placeholder="run-xxxxxxxx-xxxx-4xxx-xxxx-xxxxxxxxxxxx" /></label><button className={base.primary} type="submit">Open saved run</button>{isStoredRunId(runId) && <button className={base.secondary} type="button" disabled={screen.kind === "loading"} onClick={() => setAttempt((value) => value + 1)}>Refresh saved run</button>}</form>
       {screen.kind === "empty" && <section className={styles.panel}><h2>Choose a saved run</h2><p>Enter the run ID from a stored allocation result. Run history is retrieved one record at a time.</p></section>}

@@ -77,3 +77,13 @@ test('invalid diagnostic ports are rejected before any request', async () => {
   await assert.rejects(checkAllocation({ port: 0 }), /valid website/);
   await assert.rejects(checkAllocation({ allocationPort: 65536 }), /valid website/);
 });
+
+test('a live catalogue without dated/physical snapshots is not a completed input connection', async t => {
+  const live = { mode: 'live', scenarios: [{ scenarioId: 'real-scenario', name: 'Dated scenario' }] };
+  const report = await checkAllocation(await peer(t, {
+    '/allocation/scenarios': [200, live], '/allocation/api/scenarios': [200, live],
+  }));
+  assert.equal(report.mode, 'live');
+  assert.equal(report.ok, false);
+  assert.equal(report.results.at(-1).state, 'FAIL');
+});

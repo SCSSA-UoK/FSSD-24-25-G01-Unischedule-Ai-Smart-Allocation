@@ -11,9 +11,9 @@ const {
 } = require('../start-allocation.cjs');
 
 test('default and explicit port options produce the same complete startup configuration', () => {
-  assert.deepEqual(parseArgs([]), { demo: false, port: 3000, gatewayPort: 3100, allocationPort: 4001, help: false });
+  assert.deepEqual(parseArgs([]), { demo: false, live: false, port: 3000, gatewayPort: 3100, allocationPort: 4001, help: false });
   assert.deepEqual(parseArgs(['--demo', '--port', '3400', '--gateway-port=3500', '--allocation-port', '4500']), {
-    demo: true, port: 3400, gatewayPort: 3500, allocationPort: 4500, help: false,
+    demo: true, live: false, port: 3400, gatewayPort: 3500, allocationPort: 4500, help: false,
   });
   assert.equal(parseArgs(['--help']).help, true);
 });
@@ -22,7 +22,7 @@ test('invalid, duplicated, colliding and unknown options fail before starting pr
   for (const args of [
     ['--port'], ['--port', '0'], ['--port', '65536'], ['--port', '1.5'], ['--port', '-1'],
     ['--port', '1e3'], ['--port=3000=4000'], ['--port='], ['--port', '3000', '--port', '3001'],
-    ['--gateway-port', '3000'], ['--allocation-port', '3100'], ['--demo=false'], ['--help=yes'], ['--unknown'],
+    ['--gateway-port', '3000'], ['--allocation-port', '3100'], ['--demo=false'], ['--help=yes'], ['--unknown'], ['--demo', '--live'],
   ]) assert.throws(() => parseArgs(args));
 });
 
@@ -93,6 +93,15 @@ test('demo launch excludes inherited service credentials and Node preloads witho
   assert.equal(frontend.env.ALLOCATION_API_TIMEOUT_MS, '20000');
   assert.equal(frontend.env.NODE_ENV, 'development');
   assert.deepEqual(env, original);
+});
+
+test('explicit live startup overrides an inherited fixture mode without exposing credentials to launch arguments', () => {
+  const env = { ALLOCATION_DATA_SOURCE: 'fixture', PLATFORM_SERVICE_TOKEN: 'private-live-test-token' };
+  const [backend] = createLaunchPlans(parseArgs(['--live']), { env });
+  assert.equal(backend.env.ALLOCATION_DATA_SOURCE, 'live');
+  assert.equal(backend.env.PLATFORM_SERVICE_TOKEN, 'private-live-test-token');
+  assert.equal(backend.args.join(' ').includes('private-live-test-token'), false);
+  assert.equal(env.ALLOCATION_DATA_SOURCE, 'fixture');
 });
 
 test('port preflight rejects an occupied port while leaving its existing listener running', async (t) => {
