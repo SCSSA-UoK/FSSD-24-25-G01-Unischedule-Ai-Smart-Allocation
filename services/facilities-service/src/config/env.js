@@ -41,7 +41,11 @@ function loadConfig({ env = process.env, envFile = ROOT_ENV_PATH } = {}) {
   if (referenceFixtureUrl && !/^http:\/\/127\.0\.0\.1:\d{1,5}\/?$/.test(referenceFixtureUrl)) {
     throw new Error('Facilities reference fixture must be an explicit loopback HTTP origin.');
   }
-  return { uri, dbName, port, editEnabled, referenceFixtureUrl };
+  const serviceToken = env.FACILITIES_SERVICE_TOKEN;
+  if (serviceToken && !/^[^\s\x00-\x1f\x7f]+$/.test(serviceToken)) {
+    throw new Error('FACILITIES_SERVICE_TOKEN must be a non-whitespace service credential.');
+  }
+  return { uri, dbName, port, editEnabled, referenceFixtureUrl, serviceToken };
 }
 
 module.exports = { loadConfig, ROOT_ENV_PATH };

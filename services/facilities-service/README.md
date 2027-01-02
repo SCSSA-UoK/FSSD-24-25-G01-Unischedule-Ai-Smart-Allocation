@@ -8,6 +8,8 @@ Facilities describes campus spaces and whether their physical resources are usab
 
 **Available now:** a minimal Express bootstrap with root `.env` loading, validated configuration, and a Mongoose connection to `FACILITIES_DB`. Startup performs a read-only MongoDB ping before listening. An insert-only Faculty of Science directory seed for the isolated demo is available with `npm run seed:faculty:local`; see [directory data and verification](../../data/facilities/README.md). The API supports `GET /api/facilities`, `GET /api/facilities/:id`, local-only `POST /api/facilities`, `PUT /api/facilities/:id`, and guarded `DELETE /api/facilities/:id`. Resource paths use the URL-encoded MongoDB string `_id`. Real deletion is blocked pending the Platform reference contract.
 
+The authenticated Allocation integration is documented in [Facilities publication for Allocation](ALLOCATION-INTEGRATION.md). It requires a separately verified Facilities publication and matching Platform room IDs.
+
 ### Run the database connection bootstrap
 
 Use Node.js 22 or newer. Set `MONGODB_URI` and `FACILITIES_DB=facilities_db` in the ignored repository-root `.env`. Keep credentials out of tracked files. `FACILITIES_PORT` defaults to `4002`. Existing process environment values take precedence over `.env`.

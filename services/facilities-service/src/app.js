@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { randomUUID } = require('node:crypto');
+const { registerAllocationRoutes } = require('./services/allocation-publication');
 const { checkReferences } = require('./services/reference-check');
 const { normalizeRoomCode } = require('../../../shared/room-code.mjs');
 
@@ -59,9 +60,10 @@ async function hasDuplicateCode(collection, code, id) {
   return others.some(room => typeof room.code === 'string' && normalizeRoomCode(room.code) === normalizeRoomCode(code));
 }
 
-function createApp({ db = mongoose.connection.db, editEnabled = false, referenceFixtureUrl } = {}) {
+function createApp({ db = mongoose.connection.db, editEnabled = false, referenceFixtureUrl, serviceToken } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  registerAllocationRoutes(app, { db, serviceToken });
   const localEdit = editEnabled && /^facilities_test_[A-Za-z0-9_-]+$/.test(db?.databaseName ?? '');
   const canEdit = (req) => localEdit && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
   function capabilities(req, res) {
