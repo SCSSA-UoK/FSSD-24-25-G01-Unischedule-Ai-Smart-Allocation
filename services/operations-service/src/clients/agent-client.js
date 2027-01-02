@@ -93,8 +93,20 @@ class AgentClient {
       }
 
       const plansRes = await this.fetchImpl(plansUrl, { headers, signal: controller.signal });
-      const plansData = plansRes.ok ? await plansRes.json() : { plans: [] };
-      const plans = Array.isArray(plansData) ? plansData : plansData.plans || [];
+      if (!plansRes.ok) {
+        const error = new Error('Agent recommendations are unavailable. Retry the investigation result.');
+        error.status = 503;
+        error.code = 'AGENT_UNAVAILABLE';
+        throw error;
+      }
+      const plansData = await plansRes.json();
+      const plans = Array.isArray(plansData) ? plansData : plansData?.plans;
+      if (!Array.isArray(plans)) {
+        const error = new Error('Agent recommendations did not contain a plan list.');
+        error.status = 502;
+        error.code = 'AGENT_INVALID_RESPONSE';
+        throw error;
+      }
 
       return {
         runId,

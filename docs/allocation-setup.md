@@ -1,5 +1,7 @@
 # Run Allocation on your computer
 
+For the shared 11 January 2027 room-closure example and its current integration limits, use the [room-outage guide](room-outage-demo.md). Its repeatable contract check is separate from normal database-connected startup.
+
 Use the current repository code for **both** the frontend and Allocation backend. The React frontend is `apps/react-web`. A `localhost` link points to the computer opening it; another person's running laptop does not provide your local APIs.
 
 ## Normal development startup

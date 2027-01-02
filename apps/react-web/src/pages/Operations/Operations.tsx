@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import "./operations.css";
 
@@ -91,21 +91,6 @@ interface OperationalReport {
   };
 }
 
-const DEMO_CASES: RecoveryCase[] = [
-  {
-    caseId: "case-demo-01",
-    disruptionId: "disruption-demo-01",
-    scenarioId: "scenario-demo-01",
-    scenarioRevision: 3,
-    priority: "high",
-    status: "awaiting_approval",
-    constraintSyncStatus: "synced",
-    applicationId: null,
-    version: 3,
-    createdAt: "2026-11-02T08:15:00+05:30"
-  }
-];
-
 function decodeJwtSummary(token: string): { userId: string; role: string } | null {
   try {
     const parts = token.split(".");
@@ -126,6 +111,30 @@ function formatRate(rate: number | null) {
   return rate === null ? "N/A" : `${Math.round(rate * 100)}%`;
 }
 
+function colomboTimestamp(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)) return null;
+  const local = value.length === 16 ? `${value}:00` : value;
+  const timestamp = `${local}+05:30`;
+  const milliseconds = Date.parse(timestamp);
+  if (!Number.isFinite(milliseconds)) return null;
+  // Round-trip the declared offset so invalid calendar dates cannot roll forward.
+  return new Date(milliseconds + 330 * 60 * 1000).toISOString().slice(0, 19) === local ? timestamp : null;
+}
+
+function recordedReport(value: unknown): value is OperationalReport {
+  const object = (item: unknown): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item);
+  const count = (item: unknown) => Number.isSafeInteger(item) && Number(item) >= 0;
+  const rate = (item: unknown) => item === null || typeof item === "number" && Number.isFinite(item) && item >= 0 && item <= 1;
+  if (!object(value) || !object(value.summary) || !object(value.notifications)
+      || !object(value.disruptionsByType) || !object(value.disruptionsByPriority)) return false;
+  const summary = value.summary;
+  const notifications = value.notifications;
+  return ["totalDisruptions", "totalCases", "openBacklogCount", "appliedCases", "rejectedCases", "noSolutionCases", "failedCases"]
+    .every(key => count(summary[key])) && rate(summary.appliedRecoveryRate) && rate(summary.applicationSuccessRate)
+    && ["total", "delivered", "failed"].every(key => count(notifications[key])) && rate(notifications.deliveryRate)
+    && Object.values(value.disruptionsByType).every(count) && Object.values(value.disruptionsByPriority).every(count);
+}
+
 export default function Operations() {
   const [activeTab, setActiveTab] = useState<TabId>("incidents");
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -143,14 +152,22 @@ export default function Operations() {
   const [priorityFilter, setPriorityFilter] = useState("");
   const [decisionReason, setDecisionReason] = useState("Lecturer and group are available in the proposed slot.");
   const [banner, setBanner] = useState<{ kind: "info" | "warn" | "error"; text: string } | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const dashboardRequest = useRef(0);
+  const detailsRequest = useRef(0);
 
   const [formType, setFormType] = useState("lecturer_unavailable");
   const [formPriority, setFormPriority] = useState("high");
-  const [formScenarioId, setFormScenarioId] = useState("scenario-demo-01");
-  const [formSessionId, setFormSessionId] = useState("S001");
-  const [formEntityId, setFormEntityId] = useState("L001");
-  const [formDescription, setFormDescription] = useState("Lecturer unavailable for scheduled Monday session.");
+  const [formScenarioId, setFormScenarioId] = useState("");
+  const [formRevision, setFormRevision] = useState("");
+  const [formSessionId, setFormSessionId] = useState("");
+  const [formEntityId, setFormEntityId] = useState("");
+  const [formStart, setFormStart] = useState("");
+  const [formEnd, setFormEnd] = useState("");
+  const [formDescription, setFormDescription] = useState("");
 
   const authHeaders = useCallback((): Record<string, string> => {
     return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
@@ -174,7 +191,7 @@ export default function Operations() {
       setSession({ token: data.token, userId: data.userId, role: data.role });
       setBanner({ kind: "info", text: `Signed in with verified '${data.role}' JWT (${data.userId}).` });
     } catch {
-      // Offline preview mode handled by loadDashboardData.
+      setBanner({ kind: "error", text: "Unable to request a development session. Check Operations and try again." });
     }
   }, []);
 
@@ -191,7 +208,12 @@ export default function Operations() {
   };
 
   const loadDashboardData = useCallback(async () => {
+    const requestId = ++dashboardRequest.current;
+    detailsRequest.current++;
     setLoading(true);
+    setDashboardError(null);
+    setDetailsError(null); setDetailsLoading(false);
+    setCases([]); setPlans([]); setHistory([]); setReport(null); setNotifications([]);
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.set("status", statusFilter);
@@ -207,64 +229,65 @@ export default function Operations() {
 
       const [casesRes, reportRes, notifRes] = await Promise.all(requests);
       if (!casesRes.ok) throw new Error("Operations service returned an error.");
+      if (notifRes && !notifRes.ok) throw new Error("Notifications are unavailable.");
 
       const casesData = (await casesRes.json()) as { items?: RecoveryCase[] };
-      const reportData = reportRes.ok ? ((await reportRes.json()) as OperationalReport) : null;
+      const reportBody: unknown = reportRes.ok ? await reportRes.json() : null;
+      const reportData = recordedReport(reportBody) ? reportBody : null;
       const notifData =
         notifRes && notifRes.ok ? ((await notifRes.json()) as { items?: NotificationItem[] }) : { items: [] };
 
-      setCases(casesData.items || []);
+      if (!Array.isArray(casesData?.items) || !casesData.items.every(item => item && typeof item.caseId === "string")) {
+        throw new Error("Unexpected recovery case response.");
+      }
+      if (!Array.isArray(notifData?.items)) throw new Error("Unexpected notification response.");
+      if (requestId !== dashboardRequest.current) return;
+      setCases(casesData.items);
       setNotifications(notifData.items || []);
       setReport(reportData);
-
-      if (!selectedCaseId && casesData.items && casesData.items.length > 0) {
-        setSelectedCaseId(casesData.items[0].caseId);
-      }
+      setSelectedCaseId(previous => casesData.items!.some(item => item.caseId === previous)
+        ? previous : casesData.items![0]?.caseId ?? "");
     } catch {
-      setCases(DEMO_CASES);
-      setSelectedCaseId((prev) => prev || DEMO_CASES[0].caseId);
-      setBanner({
-        kind: "warn",
-        text: `Operations API (${API_BASE}) is offline. Showing demo preview data; start operations-service on port 4003 for live actions.`
-      });
+      if (requestId !== dashboardRequest.current) return;
+      setCases([]); setSelectedCaseId(""); setPlans([]); setHistory([]); setReport(null); setNotifications([]);
+      setDashboardError("Operations records could not be loaded. Check the Operations service and retry. No demonstration cases have been substituted.");
     } finally {
-      setLoading(false);
+      if (requestId === dashboardRequest.current) setLoading(false);
     }
-  }, [statusFilter, priorityFilter, selectedCaseId, session, authHeaders]);
+  }, [statusFilter, priorityFilter, session, authHeaders]);
 
   const loadSelectedCaseDetails = useCallback(async (caseId: string) => {
-    if (!caseId || caseId.startsWith("case-demo-")) return;
+    const requestId = ++detailsRequest.current;
+    setPlans([]); setHistory([]); setDetailsError(null);
+    if (!caseId) { setDetailsLoading(false); return; }
+    setDetailsLoading(true);
     try {
       const [recRes, histRes] = await Promise.all([
         fetch(`${API_BASE}/operations/cases/${caseId}/recommendations`, { headers: authHeaders() }),
         fetch(`${API_BASE}/operations/cases/${caseId}/history`)
       ]);
-      if (recRes.ok) {
-        const recData = (await recRes.json()) as { plans?: RecommendationPlan[] };
-        setPlans(recData.plans || []);
-      }
-      if (histRes.ok) {
-        const histData = (await histRes.json()) as { items?: AuditEntry[] };
-        setHistory(histData.items || []);
-      }
+      if (!recRes.ok || !histRes.ok) throw new Error("Case details are unavailable.");
+      const recData = (await recRes.json()) as { plans?: RecommendationPlan[] };
+      const histData = (await histRes.json()) as { items?: AuditEntry[] };
+      if (!Array.isArray(recData?.plans) || !Array.isArray(histData?.items)) throw new Error("Unexpected case details response.");
+      if (requestId !== detailsRequest.current) return;
+      setPlans(recData.plans); setHistory(histData.items);
     } catch {
-      // Keep current details when offline.
+      if (requestId !== detailsRequest.current) return;
+      setPlans([]); setHistory([]);
+      setDetailsError("Recommendations and audit records could not be loaded. Retry the selected case before making a decision.");
+    } finally {
+      if (requestId === detailsRequest.current) setDetailsLoading(false);
     }
   }, [authHeaders]);
-
-  useEffect(() => {
-    void requestDevSession("admin");
-  }, [requestDevSession]);
 
   useEffect(() => {
     void loadDashboardData();
   }, [loadDashboardData]);
 
   useEffect(() => {
-    if (selectedCaseId) {
-      void loadSelectedCaseDetails(selectedCaseId);
-    }
-  }, [selectedCaseId, loadSelectedCaseDetails]);
+    void loadSelectedCaseDetails(!loading && cases.some(item => item.caseId === selectedCaseId) ? selectedCaseId : "");
+  }, [selectedCaseId, cases, loading, loadSelectedCaseDetails]);
 
   const selectedCase = cases.find((c) => c.caseId === selectedCaseId) || null;
   const isAdminSession = session?.role === "admin" || session?.role === "administrator";
@@ -273,20 +296,31 @@ export default function Operations() {
   async function handleCreateDisruption(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBanner(null);
+    const scenarioRevision = Number(formRevision);
+    const startAt = colomboTimestamp(formStart);
+    const endAt = colomboTimestamp(formEnd);
+    if (!/^\d+$/.test(formRevision) || !Number.isSafeInteger(scenarioRevision) || scenarioRevision < 0) {
+      setBanner({ kind: "error", text: "Enter the current scenario revision as a non-negative whole number." });
+      return;
+    }
+    if (!startAt || !endAt || Date.parse(startAt) >= Date.parse(endAt)) {
+      setBanner({ kind: "error", text: "Enter a valid Asia/Colombo start and end time. The end must be after the start." });
+      return;
+    }
     const body: Record<string, unknown> = {
       type: formType,
-      scenarioId: formScenarioId,
-      scenarioRevision: 2,
-      affectedSessionIds: [formSessionId],
-      startAt: "2026-11-02T09:00:00+05:30",
-      endAt: "2026-11-02T11:00:00+05:30",
+      scenarioId: formScenarioId.trim(),
+      scenarioRevision,
+      affectedSessionIds: [formSessionId.trim()],
+      startAt,
+      endAt,
       timezone: "Asia/Colombo",
       priority: formPriority,
-      description: formDescription
+      description: formDescription.trim()
     };
 
-    if (formType === "lecturer_unavailable") body.lecturerId = formEntityId;
-    if (formType === "room_maintenance") body.roomId = formEntityId;
+    if (formType === "lecturer_unavailable") body.lecturerId = formEntityId.trim();
+    if (formType === "room_maintenance") body.roomId = formEntityId.trim();
 
     try {
       const res = await fetch(`${API_BASE}/operations/disruptions`, {
@@ -333,7 +367,6 @@ export default function Operations() {
       }
       setBanner({ kind: "info", text: `Action succeeded (${data.status || "ok"}).` });
       await loadDashboardData();
-      if (selectedCaseId) await loadSelectedCaseDetails(selectedCaseId);
     } catch {
       setBanner({ kind: "error", text: "Unable to reach Operations service." });
     }
@@ -390,6 +423,10 @@ export default function Operations() {
       </div>
 
       {banner && <div className={`ops-banner ops-banner-${banner.kind}`}>{banner.text}</div>}
+      {dashboardError && <div className="ops-banner ops-banner-error" role="alert">
+        <p>{dashboardError}</p>
+        <button type="button" className="ops-btn" onClick={() => void loadDashboardData()} disabled={loading}>Retry Operations</button>
+      </div>}
 
       <nav className="ops-tabs" aria-label="Operations sections">
         {(
@@ -443,17 +480,34 @@ export default function Operations() {
                   <input value={formScenarioId} onChange={(e) => setFormScenarioId(e.target.value)} required />
                 </label>
                 <label className="ops-field">
+                  Scenario revision
+                  <input type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={formRevision}
+                    onChange={(e) => setFormRevision(e.target.value)} required />
+                </label>
+                <label className="ops-field">
                   Session ID
                   <input value={formSessionId} onChange={(e) => setFormSessionId(e.target.value)} required />
                 </label>
                 <label className="ops-field">
                   {formType === "room_maintenance" ? "Room ID" : "Lecturer ID"}
-                  <input value={formEntityId} onChange={(e) => setFormEntityId(e.target.value)} />
+                  <input value={formEntityId} onChange={(e) => setFormEntityId(e.target.value)}
+                    required={formType === "room_maintenance" || formType === "lecturer_unavailable"} />
                 </label>
               </div>
+              <div className="ops-form-row">
+                <label className="ops-field">
+                  Start time (Asia/Colombo)
+                  <input type="datetime-local" step="1" value={formStart} onChange={(e) => setFormStart(e.target.value)} required />
+                </label>
+                <label className="ops-field">
+                  End time (Asia/Colombo)
+                  <input type="datetime-local" step="1" value={formEnd} onChange={(e) => setFormEnd(e.target.value)} required />
+                </label>
+              </div>
+              <p className="ops-meta">Use the selected scenario's current revision. Report times are interpreted in Asia/Colombo (UTC+05:30).</p>
               <label className="ops-field">
                 Description
-                <textarea rows={3} value={formDescription} onChange={(e) => setFormDescription(e.target.value)} required />
+                <textarea rows={3} minLength={5} maxLength={500} value={formDescription} onChange={(e) => setFormDescription(e.target.value)} required />
               </label>
               <button type="submit" className="ops-btn ops-btn-primary">
                 Create Disruption &amp; Recovery Case
@@ -462,7 +516,7 @@ export default function Operations() {
           </div>
 
           <div className="ops-card">
-            <h2>Recovery Case Queue ({cases.length})</h2>
+            <h2>Recovery Case Queue {loading ? "(Loading...)" : dashboardError ? "(Unavailable)" : `(${cases.length})`}</h2>
             <div className="ops-form-row" style={{ marginBottom: 12 }}>
               <label className="ops-field">
                 Status
@@ -532,7 +586,9 @@ export default function Operations() {
                   </div>
                 </div>
               ))}
-              {cases.length === 0 && <p className="ops-meta">No recovery cases found.</p>}
+              {loading && <p className="ops-meta" role="status">Loading recovery cases...</p>}
+              {!loading && dashboardError && <p className="ops-meta">The recovery case queue is unavailable.</p>}
+              {!loading && !dashboardError && cases.length === 0 && <p className="ops-meta">No recovery cases found.</p>}
             </div>
           </div>
         </section>
@@ -562,6 +618,11 @@ export default function Operations() {
               </label>
 
               <div className="ops-list">
+                {detailsLoading && <p className="ops-meta" role="status">Loading recommendations and audit records...</p>}
+                {detailsError && <div className="ops-banner ops-banner-error" role="alert">
+                  <p>{detailsError}</p>
+                  <button type="button" className="ops-btn" onClick={() => void loadSelectedCaseDetails(selectedCaseId)}>Retry case details</button>
+                </div>}
                 {plans.map((plan) => (
                   <div key={plan.recoveryPlanId} className="ops-item">
                     <div className="ops-item-top">
@@ -616,7 +677,7 @@ export default function Operations() {
                     </div>
                   </div>
                 ))}
-                {plans.length === 0 && (
+                {!detailsLoading && !detailsError && plans.length === 0 && (
                   <p className="ops-meta">No recommendations yet. Start an AI investigation on the Incident Board.</p>
                 )}
               </div>
@@ -677,7 +738,8 @@ export default function Operations() {
                 </div>
               </div>
             ))}
-            {notifications.length === 0 && <p className="ops-meta">No notifications for the active session.</p>}
+            {notifications.length === 0 && <p className="ops-meta">{loading ? "Loading Operations records..." : dashboardError
+              ? "Notifications could not be loaded." : !session ? "Sign in to load your notifications." : "No notifications for the active session."}</p>}
           </div>
         </section>
       )}
@@ -696,13 +758,16 @@ export default function Operations() {
                 <p className="ops-meta">{entry.createdAt}</p>
               </div>
             ))}
-            {history.length === 0 && <p className="ops-meta">No audit entries loaded for the selected case.</p>}
+            {history.length === 0 && <p className="ops-meta">{detailsLoading ? "Loading audit records..." : dashboardError || detailsError
+              ? "Audit records could not be loaded." : "No audit entries loaded for the selected case."}</p>}
           </div>
         </section>
       )}
 
       {activeTab === "reports" && (
         <section>
+          {loading ? <p className="ops-meta" role="status">Loading Operations report...</p> : !report
+            ? <p className="ops-meta">Operations report unavailable. Refresh when the service is ready.</p> : <>
           <div className="ops-kpi-grid">
             <div className="ops-card">
               <div className="ops-kpi-label">Total Cases</div>
@@ -746,6 +811,7 @@ export default function Operations() {
               )}
             </div>
           </div>
+          </>}
         </section>
       )}
     </div>

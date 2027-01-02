@@ -12,6 +12,7 @@ __pycache__/
 .vscode/
 .DS_Store
 *.log
+/.local-run/
 coverage/
 # The real faculty timetable, source data, identifiable names and approval docs stay local.
 data/private-faculty/*
