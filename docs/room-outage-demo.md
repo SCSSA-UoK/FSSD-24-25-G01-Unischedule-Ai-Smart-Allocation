@@ -1,156 +1,235 @@
-# Dated room-outage demonstration
+# Faculty of Science Room Outage Demonstration
 
-This guide supports issues [#26](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/issues/26) and [#30](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/issues/30). As checked on **2 January 2027**, a repeatable **synthetic contract demonstration** is available. The complete React-to-AI-to-Platform workflow is not ready for acceptance. Do not describe the test doubles below as completed Platform or AI services.
+**Partial integration · synthetic copies only · 2 January 2027.** This extends the [#30](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/issues/30) regression merged in PR #36. It shows which room survives an emergency closure and what Operations records after an administrator decides. A real dated Platform assessment, AI explanation and durable simulation change remain blocked.
 
-## Prerequisites and current status
+## Start here on Windows
 
-| Item | Current evidence | Remaining work |
-|---|---|---|
-| Allocation #26 | Existing direct/relocation/scoring/validation adapters; Explorer improvements in [draft PR #35](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/pull/35) | Review/merge and exercise actual Platform endpoints |
-| Facilities #24 | [PR #34](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/pull/34), source commit `69f25d2`, passes the actual-source compatibility check | Review/merge; supply verified publication, canonical mappings and complete restriction coverage |
-| Platform #25 | Existing weekly `/api/simulations` and reference records | Dated `/api/scenarios`, constraints, whole-plan validation and approved simulation application |
-| Shared identity #27 | Operations already verifies its JWT roles | Connect Platform login and the shared service authorization policy |
-| Operations #28 | Report/case/decision/audit/notification services, with isolated mock tests | Fresh authoritative revalidation, actual simulation apply/reconciliation, persistence and correct group recipients |
-| AI #29 | `services/agent-service` is a skeleton | Real bounded investigation, tool trace and model explanation |
-
-The newer `feature/operations` branch must not be merged wholesale to run this example: the inspected branch also changes newer database/mock safeguards. Coordinate its useful changes with the owner. Missing live APIs must remain visible failures.
-
-## Isolated repeatable check
-
-Use Node.js **22.12 or newer**, Git and the locked dependencies. From the repository root, on the branch containing this guide:
+Use PowerShell at the repository root, Git, Node 22.12+ and npm. Browser checks use Chrome by default (`PLAYWRIGHT_CHANNEL` can select an installed compatible channel). No Docker, MongoDB, accounts or environment files are needed for this exercise. Use a trusted local clone. The runner executes selected source from Git.
 
 ```powershell
-git fetch origin
-npm.cmd ci --prefix services/allocation-service
+git branch --show-current
+git rev-parse --verify origin/feature/facilities-allocation-api
+# Only if the ref is missing, fetch the agreed Facilities ref
+# git fetch origin feature/facilities-allocation-api:refs/remotes/origin/feature/facilities-allocation-api
 npm.cmd ci --prefix services/facilities-service
+npm.cmd ci --prefix services/allocation-service
 npm.cmd ci --prefix services/operations-service
-npm.cmd run demo:room-outage -- --output .local-run/room-outage-report.json
+npm.cmd ci --prefix apps/react-web
 npm.cmd run test:room-outage
+npm.cmd run demo:room-outage -- --output .local-run/room-outage-report.json
+npm.cmd run dev:room-outage-demo
 ```
 
-The demo runs twice from clean in-memory state. It starts only owned loopback listeners on automatically selected ports and shuts them down after each check. It does not load `.env`, open MongoDB, seed Atlas, import faculty data, send email or leave a running application. No manual database cleanup is required. The JSON report contains only synthetic records, before/after assignments, selected proposals, assertions and source provenance; keep it under the ignored `.local-run` directory.
+The last command builds in Vite's isolated `allocation-contract` mode, starts loopback HTTP servers and checks the scenario catalogue. Keep that terminal open. Open [Allocation](http://127.0.0.1:3000/allocation) **only if that URL was printed**. This verification used [port 3460](http://127.0.0.1:3460/allocation) because port 3000 was busy. The recorded ports were 49669 for the Platform double, 49674 for Facilities and 49688 for Allocation. They change on restart. Operations runs separately on temporary ports in isolated child processes during the CLI check. The browser demo mounts the Operations HTTP app at /outage on the same origin. It builds React in a temporary directory with VITE_OPERATIONS_API_URL set to /outage. Its dev JWT secret and memory store last for one process. No live Agent is started.
 
-The Facilities compatibility step reads the selected branch's **tracked source through Git**, runs its actual Express routes with an injected synthetic publication, and uses the real Allocation consumer. It never checks out or merges the branch, starts its database server or substitutes different Facilities source after an error. The default ref is `origin/feature/facilities-allocation-api`. If the agreed implementation moves after review, choose it explicitly:
+1. Open the printed **/allocation** route. The imported records panel shows “Connection unavailable” because access to the separate weekly reference service is disabled. Scroll to **Set up a search**. Check the yellow test banner, synthetic TEST-CS-301 scenario and affected session `OUTAGE_TARGET`. The existing “Live service data” badge describes HTTP transport. All records are synthetic.
+2. Click **Find rooms**. Inspect the unsuitable rooms and only direct proposal. Click **Compare options**. Check rank 1, cost 12, both room columns and the unchanged noon lecture.
+3. Click **Request Platform validation**. The valid assessment comes from the isolated peer. The preview changes a copy. Use the Operations link in the banner to test decisions and in-app notifications. Other APIs are blocked and browser connections are restricted to this origin.
+4. In a second terminal inspect the evidence and repeat the browser check as needed. It starts its own ephemeral preview and refreshes the screenshot.
 
 ```powershell
-npm.cmd run demo:room-outage -- --facilities-ref origin/develop --output .local-run/room-outage-report.json
-```
-
-An absent/incompatible ref or failed assertion exits with status **1**. A successful contract check exits **0**, prints its incomplete status and records `completeWorkflow: false`. A release-style check can require the whole workflow:
-
-```powershell
-npm.cmd run demo:room-outage -- --require-complete
-```
-
-This currently exits **2**, even when the contract assertions pass, because the real-service prerequisites above are unfinished. Do not remove this distinction just to obtain a green result.
-
-## Synthetic records and expected outcome
-
-**Monday 11 January 2027, Asia/Colombo:** room **A7 406** is closed from **09:00 to 12:00**. The target lecture runs **09:00–11:00**, has **60 students**, requires a **projector** and explicitly requires **0 working computers**.
-
-| Canonical test ID | Display label / facts | Expected result |
-|---|---|---|
-| `A7406` | A7 406, 80 seats, projector, closed in the dated window | Cannot remain in or move into this room |
-| `ROOM45` | Synthetic 45-seat room, projector | Too small for the 60-student target |
-| `ROOM70` | Synthetic 70-seat room, projector, available | Direct replacement; score `1` from 10 unused seats × 0.1 |
-| `OUTAGE_TARGET` | `LECTURER_TARGET`, `GROUP_TARGET`, initially in `A7406` | Proposed move to `ROOM70`, with original times retained |
-
-`A7406` is an explicit synthetic mapping, not a guess for the university's real room ID. The fixture code keeps canonical IDs separate from display codes containing spaces. Unknown capacities, equipment or coverage must not be filled with made-up defaults.
-
-The relocation variant places a 40-student class in `ROOM70`. Direct search returns no empty suitable room. The existing single-displacement search proposes both moves together: the smaller class to `ROOM45`, then the target to `ROOM70`. A literal swap back into the closed `A7406` would be invalid. In the no-match variant, `ROOM70` is also closed.
-
-## What the regression actually exercises
-
-1. **Allocation:** real HTTP app and authenticated live adapters read explicitly synthetic Platform/Facilities contract peers. They filter physical constraints, rank candidates and bind complete-plan assessment to the scenario and room versions. They never apply moves.
-2. **Facilities:** the actual PR #34 source serves its versioned publication through real HTTP. Tests include missing facts/coverage, unauthorized reads, no match and mismatched versions. No real database is involved.
-3. **Operations:** a separate process runs the actual HTTP reporting, role checks, decision, audit and notification code with explicit in-memory storage. A manual test-double handoff supplies the assessed Allocation proposal. A separate in-memory Platform application double changes only its copied assignments.
-4. **Approval:** duplicate decision/apply requests result in one copied move and one set of notifications. The current test records three recipients: `LECTURER_TARGET`, `outage-reporter`, and the existing hardcoded `G1-demo`. This is not proof of correct real student-group notification mapping.
-5. **Rejection:** no copied move or applied notification occurs. Stale decisions are rejected. No solution and provider outage remain different outcomes. The source fixture's reference and official baseline copies remain unchanged.
-
-The test explanation explicitly says it is a manual contract handoff, not AI-generated. The simulated application is an owned test double, not Spring Boot's missing apply handler. In-memory checks do not prove restart durability, real login integration, fresh Platform revalidation or deployed peer readiness.
-
-The closed original room is omitted from Allocation's destination-room list. The regression separately checks its `ROOM_CLOSED` reason with the actual room-check algorithm; do not expect it to appear as a candidate destination.
-
-## Full-team startup and manual acceptance
-
-This sequence is a handoff for when the missing implementations are available; it is not a claim that these steps currently work together. Use a separately configured disposable test environment, never the shared Atlas configuration, for new synthetic records.
-
-| Order | Component | Usual port | Responsibility |
-|---|---|---|---|
-| 1 | Disposable test storage and verified synthetic inputs | Team-selected local MongoDB | Each service owns its own database and cleanup |
-| 2 | Platform | 8081 | Dated simulation, revision, constraints, validation and atomic approved application |
-| 3 | Facilities | 4002 | Verified rooms/restrictions and matching version |
-| 4 | Allocation | 4001 | Search, scoring and assessment; no timetable application |
-| 5 | Operations | 4003 | Report, human decision, application receipt, audit and notifications |
-| 6 | Agent | 8000 | Bounded investigation and explanation; no approval or apply permission |
-| 7 | React/gateway | 3000 | Present actual responses and explicit failures |
-
-Platform's current local launcher already starts Allocation and Facilities. Disable that launcher when running them separately, and avoid double-starting occupied ports. See [local setup](allocation-setup.md). Use server-only service credentials; never put them in `VITE_` variables, screenshots or this guide. Shared user authorization is separate from service credentials.
-
-After #25/#27/#28/#29 and the relevant PRs are ready:
-
-1. Create the dated synthetic simulation and publish the verified test rooms/closure through owner-approved setup. Record the initial scenario revision, Facilities version and reference/official baseline snapshots.
-2. Sign in as an authorized reporter/operator, submit the closure, inspect the affected sessions and synchronize its constraint. The affected lecture must be identified from a real dated snapshot, not a fabricated room-code match.
-3. Start the real Agent investigation. Show actual API tool calls, exclusions, ranking, whole-plan validation and the model's explanation. No valid room must request manual review.
-4. As administrator, inspect before/after simulation preview and approve one complete validated plan. Recheck current revisions. Repeating the same decision/application key must produce the same receipt, one simulated change and no duplicate notifications.
-5. Reset only the owned synthetic scenario, then reject the proposal. Confirm no simulated application. Exercise a changed revision and a stopped provider; errors must be visible without demo fallback.
-6. Compare official and reference snapshots before/after. Remove only owned test scenarios, publications and records through the owning service. Never clear/reseed the shared database.
-
-One real report request to practise once the Platform scenario is available:
-
-```http
-POST /operations/disruptions
-Authorization: Bearer <issued test user token>
-Content-Type: application/json
-
-{
-  "type": "room_maintenance",
-  "scenarioId": "room-outage-2027-01-11-direct",
-  "scenarioRevision": 1,
-  "affectedSessionIds": ["OUTAGE_TARGET"],
-  "roomId": "A7406",
-  "startAt": "2027-01-11T09:00:00+05:30",
-  "endAt": "2027-01-11T12:00:00+05:30",
-  "priority": "high",
-  "description": "Synthetic A7 406 closure for the isolated room-outage demonstration."
+$r = Get-Content -Raw .local-run/room-outage-report.json | ConvertFrom-Json
+$r.allocation.rounds[0].roomChecks | Format-List
+$r.facilities.observed
+$r.operations | ForEach-Object {
+  $_.approvalEvidence.before
+  $_.approvalEvidence.after
+  $_.approvalEvidence | Select-Object applicationCount,notificationCount,recipients,auditEvents
+  $_.rejectionEvidence | Select-Object applicationCount,notificationCount
 }
+npm.cmd run test:room-outage-browser
+npm.cmd run stop:room-outage-demo
+# Optional, only for the report just created
+Remove-Item -LiteralPath .local-run/room-outage-report.json
 ```
 
-The revision must be read from that actual scenario, not copied blindly from this example. Operations' current mock constraint registration increments its revision. The contract runner therefore starts its mock report at revision 0 and verifies the registered case matches Allocation's revision 1.
+Ctrl+C also stops a foreground preview. The stop command contacts a workspace-specific local socket. It never kills whatever owns a port. Close the preview tab to discard its temporary selection. CLI servers close automatically. Fresh fixture copies and in-memory stores are discarded on exit. There is no database to reset. The report is ignored by Git and a repeat with the same output path replaces that report.
 
-## Recorded verification on 2 January 2027
+[View the original scenario before search](evidence/room-outage-before.png)
 
-| Check | Actual result |
+![React comparison showing A7406 to A11201, cost 12 and the synthetic assessment](evidence/room-outage-allocation.png)
+
+## Report and decide in the browser
+
+Open [Operations on the verified preview](http://127.0.0.1:3460/operations) or use the printed origin with /operations. Expand **Show report values and steps** in the test banner. Use a clean preview for each approved scenario. No private credentials are needed.
+
+1. Choose **Admin (JWT)** and click **Switch Dev JWT**. The existing local Operations issuer supplies a test session. Do not paste a real token.
+2. Choose room maintenance. Enter the exact synthetic fields below. The demo rejects unrelated reports with 422.
+3. Click **Create Disruption & Recovery Case**, then **Sync Constraints**. Revision 0 becomes 1. Click **Start AI Investigation**. This invokes a test adapter which requests fresh candidate search, scoring and validation through Allocation. The displayed summary is deterministic. No language model runs.
+4. Once the recommendation loads, click **Refresh** to see awaiting_approval and open **Approvals & Apply**. Enter an audit reason. Try **Reject Plan** first. Check zero changes and zero notifications. Create a new report and repeat steps 2–4 to try approval.
+5. Choose **Approve Plan** then **Apply Approved Plan to Simulation (Spring Boot)**. Despite that existing button label, the demo rechecks Allocation and applies only to an in-memory assignment copy. Use **Check applied simulation copy in a new tab**. The banner should show one move, with OUTAGE_AFTER unchanged. The explorer underneath still reads the original scenario.
+6. Open **Notifications (2)** and **Audit History**. Browser reporting sends a room ID without a lecturer ID, so only the test reporter admin-01 and G1-demo receive entries. The separate CLI report also specifies a lecturer. To start again after application, stop and restart the preview.
+
+| Field | Synthetic value |
 |---|---|
-| `npm.cmd test --prefix services/facilities-service` | 11 passed on the develop-based working branch |
-| Actual Facilities PR #34 source with Allocation consumer | 8 checks passed, source `69f25d2`, no database connection |
-| `npm.cmd test --prefix services/allocation-service` | 422 passed on the develop-based working branch |
-| `npm.cmd test --prefix services/operations-service` | 72 passed, including Agent-plan provider-failure regressions |
-| `npm.cmd run test:room-outage` | 3 passed; includes two clean Allocation and Operations rounds and output-path protection |
-| `npm.cmd run demo:room-outage -- --output .local-run/room-outage-report.json` | Contract assertions passed twice; full real-service acceptance remains blocked |
-| React typecheck / production build | Passed, including a separate isolated build for the browser check |
-| Operations browser regression | 12 passed, six cases at desktop/mobile widths, all Operations replies intercepted |
-| `mvn -f services/platform-service/pom.xml test` | Could not run: Maven is not on PATH; Windows `mvnw.cmd` is empty. Java 25 is present; project targets Java 21. No Platform test pass is claimed. |
+| Scenario ID | room-outage-2027-01-11-direct |
+| Scenario revision | 0 |
+| Session ID | OUTAGE_TARGET |
+| Room ID | A7406 |
+| Start and end in Colombo | 11 January 2027, 09:00 and 12:00 |
+| Description | Emergency maintenance |
 
-The browser cases are in `apps/react-web/tests/operations-connection.spec.ts`; after installing web dependencies, the existing Playwright configuration can run them with `npm.cmd run test:e2e --prefix apps/react-web -- operations-connection.spec.ts`. They show the actual January date/revision payload, invalid-interval rejection, loading, empty results, retry, no fictional fallback and stale approval removal. The report form requires explicit scenario/session IDs, revision and dates; it does not invent a live scenario or choose its revision. The recorded isolated run used a temporary config with `envDir:false` and disabled dotenv; it did not read private environment files or call team services. Normal build scripts retain their existing environment behavior.
+[Approval screenshot](evidence/room-outage-approval.png) · [In-app notifications](evidence/room-outage-notifications.png)
 
-The [Operations outage screenshot](evidence/operations-provider-unavailable.png) is generated from the isolated browser test. It shows the unavailable state with no substituted cases or invented report totals; it is not a deployed-service screenshot.
+## What is connected
 
-For the missing Platform check, install Maven and run the listed test command using an isolated local MongoDB URI, empty Spring config imports and disabled local service launching. Existing HTTP contract checks are useful boundary verification, but are not equivalent to Spring/JUnit tests or a real Platform application.
+| Component | Actual boundary and remaining work |
+|---|---|
+| React and Node gateway | Existing explorer and /allocation/api proxy. The local wrapper serves the build with a test banner and limits routes. No shared login. |
+| Facilities, Member 3 (#24) | CRUD exists on this branch. Authenticated publication is absent here. The harness loads app.js, publication and helpers from [PR #34](https://github.com/SCSSA-UoK/FSSD-24-25-G01-Unischedule-Ai-Smart-Allocation/pull/34), tested at `69f25d2`, with an injected read-only collection. A merged provider, verified facts, identity mappings and coverage are still required. |
+| Allocation, Member 2 (#26) | Actual scenario adapter, parser, candidate and relocation search, scoring and validation client. PR #35 is in this checkout. |
+| Platform, Member 1 (#25, #27) | Weekly /api/simulations supports moves, conflicts and preview. Dated GET /api/scenarios, GET /api/scenarios/{id}/sessions and POST /api/scenarios/{id}/validate are test peers. Authoritative constraint sync, approved-plan application and shared roles remain open. |
+| Agent, Member 1 (#29) | services/agent-service contains a README skeleton. No Task 08 model, tool trace or grounded explanation can be verified. An explicitly manual plan carries the Allocation move. |
+| Operations, Member 4 (#28) | Real HTTP reporting, JWT checks, decisions, audit and in-app notification logic. Memory storage, mock investigation and copied Platform application. Fresh revalidation, reconciliation, persistence and correct student group mapping still need integration. |
 
-With disposable local MongoDB already running, use explicit test configuration rather than the shared environment file:
+The runner computes proposals first and then replays them through Operations. The browser adapter also rechecks the proposal through Allocation on investigation and before applying the copied move. This integration is limited to the named fixture.
+
+```mermaid
+sequenceDiagram
+  participant H as Harness or React gateway
+  participant A as Allocation
+  participant P as Platform test peer
+  participant F as Facilities source
+  participant O as Operations
+  H->>A: Load scenario and find rooms
+  A->>P: Read dated sessions
+  A->>F: Authenticated rooms and restrictions
+  F-->>A: One version for both reads
+  H->>A: Score and validate
+  A->>P: Assess complete proposal
+  P-->>A: Synthetic assessment
+  A-->>H: Ranked move and assessment
+  H->>O: CLI reports outage and syncs mock constraint
+  O->>O: Mock Agent receives manual proposal
+  H->>O: Administrator decision
+  alt Approved
+    O->>P: Apply to assignment copy via double
+    O->>O: Audit and queue in-app notifications
+  else Rejected
+    O->>O: Retain original copy and block apply
+  end
+```
+
+The demo supplies `ALLOCATION_DATA_SOURCE`, `PLATFORM_BASE_URL`, `PLATFORM_SERVICE_TOKEN`, `FACILITIES_BASE_URL`, `FACILITIES_SERVICE_TOKEN`, `ALLOCATION_DEPENDENCY_TIMEOUT_MS` and `ALLOCATION_API_URL` internally. Keep service credentials server-side. The preview uses the gateway module directly. The CLI injects test clients and disables Operations environment loading. Do not point any component at a shared service.
+
+For a future full stack, start isolated storage first, then Platform (8081), Facilities (4002), Allocation (4001), Operations (4003), Agent (planned 8000) and React (3000). Avoid double-starting Platform's local children. See [Allocation setup](allocation-setup.md) and [Facilities setup](../services/facilities-service/README.md). Each owner must supply a disposable fixture or API. No direct cross-service database writes.
+
+## Scenario and filtering
+
+Monday 11 January 2027, Asia/Colombo (UTC+05:30). Emergency maintenance closes A7 406 from 09:00 until 12:00. TEST-CS-301 is a display label outside the strict session schema. `OUTAGE_TARGET` needs 60 seats and a projector from 09:00 to 11:00. `OUTAGE_AFTER` starts at noon and ends at 13:00. Scenario `room-outage-2027-01-11-direct` has revision 1.
+
+| Synthetic code / ID | Seats | Projector | Coverage and result |
+|---|---:|---|---|
+| A7 406 / A7406 | 80 | Yes | Closed. Direct search omits its current room. A separate suitability check returns ROOM_CLOSED. |
+| A11 201 / A11201 | 80 | Yes | Covered and free. Rank 1. Changing building costs 10 and 20 spare seats cost 2. |
+| A7 308 / A7308 | 30 | Yes | Covered and free. CAPACITY_EXCEEDED. |
+| A11 207 / A11207 | 100 | No | Covered and free. MISSING_FACILITY. |
+| A7 309 / A7309 | Unknown | Unknown | Availability unknown. Incomplete source row omitted before Allocation. |
+
+None of these facts describes a verified campus room. The complete coverage assertion applies to eligible synthetic rooms. There is no per-room “unknown availability” field in the Allocation schema. Withhold unverified rooms upstream. Unknown publication coverage fails the entire read. The relocation variant puts a 25-person class in A11201 and checks that a direct move is blocked until that class can move to A7308. Closing the only replacement yields an empty result.
+
+### Authenticated HTTP examples
+
+The server sends `GET /facilities/rooms` and `GET /facilities/restrictions` with `Accept: application/json` and Bearer authentication. These excerpts show one room and one restriction. The actual consumer requires the complete version string.
+
+```json
+{"mode":"live","facilitiesVersion":"7297f49d430a58f29d8d4ae26a18651a2ae552efa6d05069c3365ad4807e36bf","rooms":[{"roomId":"A11201","seats":80,"features":["projector"],"usableComputers":0,"building":"A11"}]}
+```
+
+```json
+{"mode":"live","facilitiesVersion":"7297f49d430a58f29d8d4ae26a18651a2ae552efa6d05069c3365ad4807e36bf","restrictions":[{"restrictionId":"A7406-CLOSURE","roomId":"A7406","kind":"closure","startAt":"2027-01-11T03:30:00Z","endAt":"2027-01-11T06:30:00Z","unavailableFacilities":[],"usableComputers":null,"reason":"Emergency maintenance"}]}
+```
+
+Each read derives a content hash from the same logical publication. Changing just the end time to 07:00 UTC changed the prefix from `7297f49d` to `fe46f3cd`. A mixed pair returns 409 STALE_FACILITIES. Reload both resources together. Timetable revision is checked independently.
+
+## Two clean rounds and failure cases
+
+The CLI sends POST /operations/disruptions as a test reporter with type `room_maintenance`, room A7406, the closure interval, Emergency maintenance and the overlapping ID derived from the dated fixture. Operations stores the disruption. The harness verifies the stored fields. Mock synchronization takes revision 0 to 1. An operator starts the investigation. The manual recommendation uses the assessed moves. Only an authenticated administrator can approve and apply. The test student received 403 and a missing credential received 401.
+
+| Clean round | Initial assignment | Rank and assessed proposal | Approval | Fresh rejection | Fresh approval after rejection |
+|---|---|---|---|---|---|
+| 1 | A7406 | 1 · A11201 · 12 | 1 move, 3 notices | 0 moves, 0 notices | 1 move, 3 notices |
+| 2 | A7406 | 1 · A11201 · 12 | 1 move, 3 notices | 0 moves, 0 notices | 1 move, 3 notices |
+
+Both rounds produced `candidate-b244c3dae3992ddfed81b801` and identical proposals. The copied target moved to A11201 at its original time. OUTAGE_AFTER stayed in A7406. Rejection kept both in A7406. The synthetic official and reference baselines compared equal before and after. No official store was opened.
+
+GET /operations/notifications returned three delivered `in_app` entries for the approved case with template `SIMULATED_RECOVERY_APPLIED` and the correct move. Recipients were LECTURER_TARGET, outage-reporter and G1-demo. The last is hardcoded by Operations. Replay retained the decision and notification IDs. This verifies the API in memory. The dev admin browser was checked separately. Delivery to actual student accounts remains unverified. No email or SMS was sent.
+
+| Exercise | Observation |
+|---|---|
+| Boundaries | 08:00–09:00, 12:00–13:00 and 14:00–15:00 eligible. Overlaps at either edge blocked. |
+| Lab or missing capacity | 20 working computers fail a requirement of 21. Null seats exclude the room and increase the missing-facts count. |
+| Authentication and coverage | Both endpoints reject absent/wrong credentials with 401. Unverified coverage or a disconnected Facilities peer yields 503. |
+| No match versus outage | A complete empty search has no candidates. Disconnecting Allocation yields gateway 502 ALLOCATION_UNAVAILABLE. |
+| Staleness or invalid plan | Revision 2 rejects a revision 1 request with 409. A negative peer assessment yields no validated candidates. Stale decisions and rejected apply attempts fail. |
+| Agent failure | Injected 503 AGENT_UNAVAILABLE leaves the case investigating with no move. Explicit no-solution has no applicable plan. Real provider behavior is blocked. |
+
+### Verification log
+
+| Scope | Observed |
+|---|---|
+| Platform Maven / Spring | 11 passed. Context and existing controller/service tests only. |
+| Current Facilities / Allocation / Operations Node suites | 11 / 442 / 72 passed. Includes CRUD safeguards, dependency and Agent client checks. |
+| Selected Facilities source | 2 publication tests passed from an isolated Git archive at 69f25d2. |
+| Local MongoDB | 1 integration test passed with MongoDB 7.0.24. Create, read, update, delete, blocked referenced deletion and publication to Allocation were exercised. |
+| React unit and build | 17 passed. TypeScript and Vite build succeeded. |
+| Outage integration | 4 Node tests passed. Two clean CLI rounds, including 12 focused Facilities checks. |
+| Existing Playwright | 167 passed, 5 skipped. Four require imported live Platform data and one proxy check is desktop-only. |
+| Focused Playwright | 10 Facilities checks (also in the main suite), 10 Allocation process checks using authenticated contract peers. |
+| Outage browser | Chrome passed search, review, report, rejection, approval, copied application, notification display, unrelated report rejection and gateway disconnection. |
+| Manual review | Checked the screenshot, report, local catalogue, stop and restart. No manual signed-in full-stack acceptance. |
+
+The full team workflow remains blocked. The separate optional MongoDB test uses the current CRUD app, the existing reference fixture and the selected publication source. It launches its own standalone server and verifies the temporary data directory and server PID before writing to facilities_test_room_outage. The CRUD records and synthetic publication are separate. This does not establish automatic publication from directory edits. The test closes its own process and removes its temporary directory.
 
 ```powershell
-mvn.cmd -f services/platform-service/pom.xml "-Dspring.config.import=" "-Dspring.mongodb.uri=mongodb://127.0.0.1:27017/room_outage_platform_test" "-Dspring.mongodb.database=room_outage_platform_test" "-Dunischedule.local-services.enabled=false" test
+# Uses the project's cached Windows binary or mongod on PATH.
+# Optionally set FACILITIES_TEST_MONGOD to the absolute path of a local mongod executable.
+node --test tools/room-outage/mongo-check.cjs
 ```
 
-## Brief viva handoff
+### Repeat verification and troubleshoot
 
-| Member | Code and one request to explain | Failure case | Still incomplete |
-|---|---|---|---|
-| Nadula — Platform/AI | `simulation/`, scenario adapters and Agent skeleton; explain `POST /api/scenarios/{id}/validate` as the required complete-plan contract | Changed revision, occupied room, unavailable model | #25, shared identity #27, real Agent #29; existing weekly preview is not dated approval |
-| Thimira — Allocation | `prepare-allocation-input`, room checks, direct/relocation search and scoring; demonstrate `POST /allocation/candidates` then `/allocation/score` | 45 seats fail capacity; closure excludes A7 406; provider outage is not no match | Actual Platform integration and review/merge of #35; Allocation never applies a timetable move |
-| Buddhika — Facilities | Versioned publication and room-ID mapping; demonstrate `GET /facilities/rooms` and `/facilities/restrictions` with server-side authorization | Unknown facts/coverage or mismatched versions | Review/merge #34 and verified publication/mapping for real records |
-| Bhanuka — Operations | Case lifecycle, decisions, audit and notifications; demonstrate `POST /operations/cases/{id}/decision` | Student denied, stale proposal, replayed decision, Agent plans unavailable | Actual approved Platform apply/reconciliation, fresh revalidation, persistence and recipient mapping in #28 |
+Use a JDK supporting release 21 and Maven. On the verification machine Node was 25.2.1 and Java was 23.0.1. The checked-in Windows wrapper is empty. Maven 3.10.0 from the local wrapper cache worked after downloading missing dependencies. The isolated Spring settings below bypass normal configuration imports and restrict MongoDB to an unused loopback test address.
 
-Trace ownership in this order: React report → Operations case → Platform constraint → Agent investigation → Facilities facts and Allocation search/score → Platform assessment → administrator decision → Platform simulation application → Operations audit/notification. The automatic contract run replaces the missing services explicitly; the final team viva must identify which steps are real and which remain test doubles.
+```powershell
+$mvn = (Get-Command mvn.cmd -ErrorAction SilentlyContinue).Source
+if (!$mvn) { $mvn = (Get-ChildItem "$HOME/.m2/wrapper/dists/apache-maven-3.10.0" -Recurse -Filter mvn.cmd | Select-Object -First 1).FullName }
+& $mvn -f services/platform-service/pom.xml "-Dspring.config.location=optional:classpath:/outage-isolated.properties" "-Dspring.mongodb.uri=mongodb://127.0.0.1:27991/room_outage_platform_test" "-Dspring.mongodb.database=room_outage_platform_test" "-Dunischedule.local-services.enabled=false" test
+npm.cmd --prefix services/facilities-service test
+npm.cmd --prefix services/allocation-service test
+npm.cmd --prefix services/operations-service test
+# Use a fresh PowerShell window for these process-only browser settings
+$env:FRONTEND_ENV_FILE = 'NUL'
+$env:PLATFORM_API_URL = 'http://127.0.0.1:45999'
+$env:FACILITIES_API_URL = $env:PLATFORM_API_URL
+$env:OPERATIONS_API_URL = $env:PLATFORM_API_URL
+Remove-Item Env:LIVE_PLATFORM -ErrorAction SilentlyContinue
+npm.cmd --prefix apps/react-web test
+npm.cmd --prefix apps/react-web run build
+npm.cmd --prefix apps/react-web run test:facilities-browser
+npm.cmd --prefix apps/react-web run test:e2e
+npm.cmd --prefix apps/react-web run test:e2e:allocation-live
+```
+
+Use a clean frontend environment for the general browser suite. Leave 3300 and 4301 free and the 45999 placeholder unused. The isolated demo itself needs none of those ports. If both preview ports are occupied, close only your own instance. If a module is missing, repeat the corresponding locked install. If the Facilities ref has moved, reproduce the recorded CLI run with `npm.cmd run demo:room-outage -- --facilities-ref 69f25d2`. Use `--require-complete` to signal blocked acceptance with exit code 2. Never solve a 401 by disabling authentication or a 503 by assuming an empty closure list.
+
+## Member 3 viva and handoff
+
+Demonstrate the two authenticated reads, the matching version, exclusion reasons and the unchanged noon session. Explain that the Member 3 integration work extends the synthetic fixture, connects the existing publication source to Allocation over HTTP, checks failure cases and records evidence. Credit the other owners for their algorithms, APIs and decision logic.
+
+React sends directory requests to the Node gateway at /api/facilities. The gateway forwards to Facilities using FACILITIES_API_URL. Express uses the Mongoose database connection and the facilities collection. GET lists or reads an ID. POST creates, PUT updates and DELETE checks references before removal. Local editing requires development mode, FACILITIES_EDIT_ENABLED, a loopback FACILITIES_MONGODB_URI and a facilities_test_* FACILITIES_DB. The separate launcher configures the reference fixture. Shared writes risk corrupting records and bypassing another service's checks.
+
+### Ten likely questions
+
+1. **What did you add?** A repeatable Facilities-to-Allocation outage test and isolated browser preview with evidence.
+2. **How does a room keep its identity?** A published platformRoomId maps the display code to a stable ID. CRUD uses its own document identity.
+3. **How are facts represented?** Verified capacity, equipment and working computers become seats, features and usableComputers. Building feeds scoring.
+4. **Why omit A7 309?** Neither seats nor availability are confirmed. A guessed value could make an unsafe booking.
+5. **How does maintenance work?** A closure blocks overlapping intervals. A session beginning exactly at reopening is allowed.
+6. **Why match versions?** The separate reads could straddle an update. Rejecting the mixed pair prevents scoring against obsolete restrictions.
+7. **Who chooses A11 201?** Allocation filters and scores. Facilities supplies facts. It is the sole fit in this fixture.
+8. **What happens when a provider fails?** The search reports a dependency error. Operators cannot infer that rooms are free.
+9. **Can approval change the official timetable?** The harness only changes copied assignments and verifies immutable baselines. A repeated approval still produces one move.
+10. **What remains for production?** Verified publication, shared authorization, dated Platform validation and application, an actual Agent, durable Operations reconciliation and recipient mapping.
+
+For the joint viva, Member 1 should demonstrate authoritative revision and validation evidence and grounded Agent calls when available. Member 2 should explain ranking and relocation. Member 3 should walk through room identity, missing facts and coverage. Member 4 should show the decision audit, deduplication and recipient mapping. See [team ownership](01-team-ownership.md).

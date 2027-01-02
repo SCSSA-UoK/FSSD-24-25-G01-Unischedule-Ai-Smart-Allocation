@@ -11,29 +11,36 @@ function createFixture(variant = 'direct') {
     roomId: 'A7406', registeredStudents: 60, requiredFacilities: ['projector'], requiredWorkingComputers: 0,
     startAt, endAt,
   }];
+  if (variant === 'direct') sessions.push({
+    ...sessions[0], sessionId: 'OUTAGE_AFTER', startAt: closureEnd, endAt: '2027-01-11T13:00:00+05:30',
+  });
   if (variant === 'relocation') sessions.push({
     sessionId: 'OUTAGE_SMALL_CLASS', lecturerId: 'LECTURER_SMALL', studentGroupId: 'GROUP_SMALL',
-    roomId: 'ROOM70', registeredStudents: 40, requiredFacilities: ['projector'], requiredWorkingComputers: 0,
+    roomId: 'A11201', registeredStudents: 25, requiredFacilities: ['projector'], requiredWorkingComputers: 0,
     startAt, endAt,
   });
   const rooms = [
     { roomId: 'A7406', seats: 80, features: ['projector'], usableComputers: 0, building: 'A7' },
-    { roomId: 'ROOM70', seats: 70, features: ['projector'], usableComputers: 0, building: 'A7' },
-    { roomId: 'ROOM45', seats: 45, features: ['projector'], usableComputers: 0, building: 'A7' },
+    { roomId: 'A11201', seats: 80, features: ['projector'], usableComputers: 0, building: 'A11' },
+    { roomId: 'A7308', seats: 30, features: ['projector'], usableComputers: 0, building: 'A7' },
+    { roomId: 'A11207', seats: 100, features: [], usableComputers: 0, building: 'A11' },
   ];
   const restrictions = [{
     restrictionId: 'A7406-CLOSURE', roomId: 'A7406', kind: 'closure', startAt, endAt: closureEnd,
-    unavailableFacilities: [], usableComputers: null, reason: 'Synthetic room closure for the demonstration.',
+    unavailableFacilities: [], usableComputers: null, reason: 'Emergency maintenance',
   }];
   if (variant === 'no-match') restrictions.push({
-    ...restrictions[0], restrictionId: 'ROOM70-CLOSURE', roomId: 'ROOM70', reason: 'Synthetic backup room closure.',
+    ...restrictions[0], restrictionId: 'A11201-CLOSURE', roomId: 'A11201', reason: 'Synthetic backup room closure.',
   });
   return {
+    name: 'Faculty of Science Room Outage Demonstration', moduleCode: 'TEST-CS-301',
+    // No per-room availability flag exists in the consumer schema.
+    unpublished: [{ code: 'A7 309', platformRoomId: 'A7309', capacity: null, availability: 'unknown' }],
     provenance: 'isolated synthetic room-outage records', scenarioId, scenarioRevision: 1,
     facilitiesVersion: `outage-${variant}-v1`, timezone: 'Asia/Colombo',
     constraints: { allowTimeChanges: false, lecturerUnavailability: [], studentGroupUnavailability: [] },
     sessions, rooms, restrictions,
-    roomLabels: { A7406: 'A7 406', ROOM70: 'Synthetic 70-seat room', ROOM45: 'Synthetic 45-seat room' },
+    roomLabels: { A7406: 'A7 406', A11201: 'A11 201', A7308: 'A7 308', A11207: 'A11 207' },
     request: { scenarioId, scenarioRevision: 1, affectedSessionId: 'OUTAGE_TARGET', allowedMoveCount: variant === 'relocation' ? 1 : 0 },
     referenceRecords: [{ referenceId: 'SYNTHETIC_REFERENCE', roomCode: 'A7 406', weekday: 'Monday', startTime: '09:00', endTime: '11:00' }],
   };
